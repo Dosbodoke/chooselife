@@ -27,9 +27,15 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import {
+  coverPhotoTransition,
+  knownAspectRatio,
+} from '~/components/highline/photo-transition';
 import { BlurView } from '~/components/ui/backdrop';
 import { Icon } from '~/components/ui/icon';
 import { Text } from '~/components/ui/text';
+
+const AnimatedImage = Animated.createAnimatedComponent(Image);
 
 const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -64,18 +70,27 @@ const rubberBand = (value: number, bound: number) => {
  * photo up or down to close. A single tap hides the controls.
  *
  * Every transform lives in shared values, so gestures never re-render React.
+ *
+ * With `sharedTransitionTag`, the photo itself moves between the screen that
+ * opened it and the viewer. Gestures transform its parent, so the two never
+ * fight over the same view.
  */
 export const PhotoViewer: React.FC<{
   uri: string;
   cacheKey?: string;
   title?: string;
+  sharedTransitionTag?: string;
   onClose: () => void;
-}> = ({ uri, cacheKey, title, onClose }) => {
+}> = ({ uri, cacheKey, title, sharedTransitionTag, onClose }) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
-  const [aspectRatio, setAspectRatio] = useState<number | null>(null);
+  // Known up front when the opening screen already showed this photo, so it
+  // mounts at the size the shared transition lands on.
+  const [aspectRatio, setAspectRatio] = useState(() =>
+    knownAspectRatio(cacheKey),
+  );
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
     'loading',
   );
@@ -84,9 +99,13 @@ export const PhotoViewer: React.FC<{
   // The close button, a swipe and the escape gesture can race each other;
   // only the first may navigate back, or it would pop the highline too.
   const closed = useRef(false);
+  const imageRef = useRef<Image>(null);
   const close = () => {
     if (closed.current) return;
     closed.current = true;
+    // On the way back the photo resizes every frame, and expo-image would
+    // reload and downscale it each time. Keep the bitmap it already has.
+    void imageRef.current?.lockResourceAsync();
     onClose();
   };
 
@@ -210,6 +229,12 @@ export const PhotoViewer: React.FC<{
           Math.sign(e.velocityY) === Math.sign(y);
         if (Math.abs(y) > DISMISS_DISTANCE || flung) {
           dismissing.set(true);
+          // The shared transition carries the photo back from where the
+          // finger left it.
+          if (sharedTransitionTag && !reducedMotion) {
+            scheduleOnRN(close);
+            return;
+          }
           dismissY.set(
             withTiming(
               Math.sign(y || e.velocityY) * height,
@@ -292,14 +317,18 @@ export const PhotoViewer: React.FC<{
     Gesture.Exclusive(doubleTap, singleTap),
   );
 
-  /** 0 at rest, 1 once the photo is dragged most of the way off screen. */
-  const dismissProgress = () => {
+  /**
+   * 0 at rest, 1 once the photo is dragged most of the way off screen. Takes
+   * the drag as an argument: an animated style only updates for the shared
+   * values it reads itself, not ones read inside a function it calls.
+   */
+  const dismissProgress = (y: number) => {
     'worklet';
-    return Math.min(Math.abs(dismissY.get()) / (height * 0.6), 1);
+    return Math.min(Math.abs(y) / (height * 0.6), 1);
   };
 
   const backdropStyle = useAnimatedStyle(() => ({
-    opacity: 1 - dismissProgress(),
+    opacity: 1 - dismissProgress(dismissY.get()),
   }));
 
   const photoStyle = useAnimatedStyle(() => ({
@@ -311,13 +340,18 @@ export const PhotoViewer: React.FC<{
           scale.get() *
           (reducedMotion
             ? 1
-            : interpolate(dismissProgress(), [0, 1], [1, 0.85])),
+            : interpolate(dismissProgress(dismissY.get()), [0, 1], [1, 0.85])),
       },
     ],
   }));
 
   const chromeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(dismissProgress(), [0, 0.3], [1, 0], 'clamp'),
+    opacity: interpolate(
+      dismissProgress(dismissY.get()),
+      [0, 0.3],
+      [1, 0],
+      'clamp',
+    ),
   }));
 
   return (
@@ -364,10 +398,16 @@ export const PhotoViewer: React.FC<{
                 photoStyle,
               ]}
             >
-              <Image
+              <AnimatedImage
+                ref={imageRef}
+                sharedTransitionTag={sharedTransitionTag}
+                sharedTransitionStyle={coverPhotoTransition}
                 source={{ uri, cacheKey }}
                 cachePolicy="memory-disk"
-                contentFit="contain"
+                allowDownscaling={false}
+                // The fitted frame has the photo's own aspect ratio, so cover
+                // shows all of it and matches the cover photo while moving.
+                contentFit={aspectRatio === null ? 'contain' : 'cover'}
                 style={{ width: '100%', height: '100%' }}
                 onLoad={(e) => {
                   setAspectRatio(e.source.width / e.source.height);

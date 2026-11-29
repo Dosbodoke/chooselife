@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { useHighline } from '~/hooks/use-highline';
 import { getR2PublicUrl } from '~/lib/r2';
 
+import { coverPhotoTag } from '~/components/highline/photo-transition';
 import { PhotoViewer } from '~/components/highline/photo-viewer';
 
 export default function HighlinePhotoPage() {
@@ -30,6 +31,7 @@ export default function HighlinePhotoPage() {
       uri={getR2PublicUrl('images', highline.cover_image)}
       cacheKey={highline.cover_image}
       title={highline.name}
+      sharedTransitionTag={coverPhotoTag(highline.cover_image)}
       onClose={close}
     />
   );

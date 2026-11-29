@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +20,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { getR2PublicUrl } from '~/lib/r2';
+
 import { HighlineImage } from '~/components/highline/highline-image';
+import { coverPhotoTag } from '~/components/highline/photo-transition';
 import { BlurView } from '~/components/ui/backdrop';
 
 export const COVER_HEIGHT = 320;
@@ -47,12 +51,56 @@ export const HighlineCover: React.FC<{
     return { transform: [{ translateY: -y * 0.5 }] };
   });
 
+  if (!coverImageId) {
+    return (
+      <Animated.View
+        className="absolute top-0 left-0 right-0"
+        style={[{ height: COVER_HEIGHT }, style]}
+      >
+        <HighlineImage coverImageId={null} className="w-full h-full" />
+      </Animated.View>
+    );
+  }
+
   return (
     <Animated.View
       className="absolute top-0 left-0 right-0"
       style={[{ height: COVER_HEIGHT }, style]}
     >
-      <HighlineImage coverImageId={coverImageId} className="w-full h-full" />
+      {/* Shows through the rounded corners of the content sheet. */}
+      <View
+        className="absolute bottom-0 left-0 right-0 overflow-hidden"
+        style={{ height: SHEET_OVERLAP }}
+      >
+        <Image
+          source={{
+            uri: getR2PublicUrl('images', coverImageId),
+            cacheKey: coverImageId,
+          }}
+          cachePolicy="memory-disk"
+          contentFit="cover"
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            width: '100%',
+            height: COVER_HEIGHT,
+          }}
+        />
+      </View>
+      {/* Clipped at the sheet's edge, so the photo moving to and from the
+          viewer never draws over the sheet. */}
+      <View
+        className="overflow-hidden"
+        style={{ height: COVER_HEIGHT - SHEET_OVERLAP }}
+      >
+        <View style={{ height: COVER_HEIGHT }}>
+          <HighlineImage
+            coverImageId={coverImageId}
+            className="w-full h-full"
+            sharedTransitionTag={coverPhotoTag(coverImageId)}
+          />
+        </View>
+      </View>
     </Animated.View>
   );
 };
