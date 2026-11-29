@@ -1,9 +1,10 @@
 import Constants from 'expo-constants';
 import * as InAppUpdates from 'expo-in-app-updates';
 import * as Linking from 'expo-linking';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { useMountEffect } from '~/hooks/use-mount-effect';
 import { supabase } from '~/lib/supabase';
 
 import { DEV_TEST_STORE_UPDATE, IOS_STORE_URL, MIN_VERSION_CONFIG_KEY } from '../constants';
@@ -46,6 +47,22 @@ export function useStoreUpdate(): StoreUpdateState & StoreUpdateActions {
         ...prev,
         storeUpdateRequired: true,
         isChecking: false,
+      }));
+      return;
+    }
+
+    // The Dev app has no store release, even when built in Release mode for
+    // profiling. Keep production store enforcement and the test mode above.
+    const applicationId =
+      Platform.OS === 'ios'
+        ? Constants.expoConfig?.ios?.bundleIdentifier
+        : Constants.expoConfig?.android?.package;
+    if (__DEV__ || applicationId === 'com.bodok.chooselife.dev') {
+      setState((prev) => ({
+        ...prev,
+        storeUpdateRequired: false,
+        isChecking: false,
+        error: null,
       }));
       return;
     }
@@ -139,7 +156,7 @@ export function useStoreUpdate(): StoreUpdateState & StoreUpdateActions {
         // Start immediate update flow (blocking) - true means immediate
         await InAppUpdates.startUpdate(true);
       }
-    } catch (error) {
+    } catch {
       // If in-app update fails, fall back to opening Play Store
       const storeUrl = `market://details?id=com.chooselife.app`;
       const webUrl = 'https://play.google.com/store/apps/details?id=com.chooselife.app';
@@ -153,9 +170,9 @@ export function useStoreUpdate(): StoreUpdateState & StoreUpdateActions {
   }, []);
 
   // Check store version on mount
-  useEffect(() => {
+  useMountEffect(() => {
     checkStoreVersion();
-  }, [checkStoreVersion]);
+  });
 
   return {
     ...state,

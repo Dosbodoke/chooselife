@@ -1,5 +1,5 @@
 import ChooselifeBlackImage from '~/assets/images/chooselife_black.png';
-import { Image } from 'expo-image';
+import { Image, type ImageProps } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -16,11 +16,25 @@ import Animated, {
 import { getR2PublicUrl } from '~/lib/r2';
 import { cn } from '~/lib/utils';
 
+import {
+  coverPhotoTransition,
+  rememberAspectRatio,
+} from '~/components/highline/photo-transition';
+
+const AnimatedImage = Animated.createAnimatedComponent(Image);
+
 export const HighlineImage: React.FC<{
   coverImageId: string | null;
   className?: string;
   dotSize?: 'default' | 'small';
-}> = ({ coverImageId, className, dotSize = 'default' }) => {
+  /** Lets the photo move into the viewer that opens it. */
+  sharedTransitionTag?: string;
+}> = ({
+  coverImageId,
+  className,
+  dotSize = 'default',
+  sharedTransitionTag,
+}) => {
   const [loaded, setLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
@@ -44,34 +58,56 @@ export const HighlineImage: React.FC<{
   }
 
   const URL = getR2PublicUrl('images', coverImageId);
+  const imageProps = {
+    source: { uri: URL, cacheKey: coverImageId },
+    cachePolicy: 'memory-disk',
+    contentFit: 'cover',
+    // Shared transitions resize this view every frame. Keep the decoded
+    // bitmap instead of synchronously downscaling it for each new size.
+    allowDownscaling: !sharedTransitionTag,
+    alt: 'Image of the Highline',
+    onLoadStart: () => {
+      // Added onLoadStart to reset state
+      setLoaded(false);
+      setHasError(false);
+    },
+    onLoad: (e) => {
+      rememberAspectRatio(coverImageId, e.source);
+      setLoaded(true);
+    },
+    onError: () => {
+      setHasError(true);
+    },
+    style: { width: '100%', height: '100%' },
+    className: cn(className),
+    transition: 200,
+  } satisfies ImageProps;
 
   return (
-    <View className={cn('bg-muted relative overflow-hidden', className)}>
+    <View
+      className={cn(
+        'bg-muted relative',
+        // A shared photo takes its clip from the nearest clipping ancestor,
+        // so leave that to the screen showing it.
+        !sharedTransitionTag && 'overflow-hidden',
+        className,
+      )}
+    >
       {!loaded && ( // Still show loading dots if not loaded yet
         <View className="absolute inset-0 items-center justify-center">
           <LoadingDots dotSize={dotSize} />
         </View>
       )}
-      <Image
-        source={{ uri: URL, cacheKey: coverImageId }}
-        cachePolicy="memory-disk"
-        contentFit="cover"
-        alt="Image of the Highline"
-        onLoadStart={() => {
-          // Added onLoadStart to reset state
-          setLoaded(false);
-          setHasError(false);
-        }}
-        onLoad={() => {
-          setLoaded(true);
-        }}
-        onError={() => {
-          setHasError(true);
-        }}
-        style={{ width: '100%', height: '100%' }}
-        className={cn(className)}
-        transition={200}
-      />
+      {/* Only a shared photo needs an animated component. */}
+      {sharedTransitionTag ? (
+        <AnimatedImage
+          {...imageProps}
+          sharedTransitionTag={sharedTransitionTag}
+          sharedTransitionStyle={coverPhotoTransition}
+        />
+      ) : (
+        <Image {...imageProps} />
+      )}
     </View>
   );
 };
