@@ -496,6 +496,13 @@
           "title": "Webbing Setup (Optional)",
           "description": "Adding the setup is important to keep track of how you use your equipment."
         }
+      },
+      "photo": {
+        "open": "View photo",
+        "openHint": "Opens the photo full screen",
+        "close": "Close photo",
+        "label": "Photo of {{name}}",
+        "error": "Couldn't load the photo"
       }
     },
     "profile": {

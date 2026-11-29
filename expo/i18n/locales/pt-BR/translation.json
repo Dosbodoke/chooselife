@@ -496,6 +496,13 @@
           "title": "Setup da Fita (Opcional)",
           "description": "Adicionar o setup é importante para ter um histórico de uso do seus equipamentos."
         }
+      },
+      "photo": {
+        "open": "Ver foto",
+        "openHint": "Abre a foto em tela cheia",
+        "close": "Fechar foto",
+        "label": "Foto de {{name}}",
+        "error": "Não foi possível carregar a foto"
       }
     },
     "profile": {

@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FootprintsIcon } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated, {
   useAnimatedRef,
   useSharedValue,
@@ -152,7 +152,19 @@ export default function HighlinePage() {
           scrollEventThrottle={16}
           refreshControl={refreshControl}
         >
-          <View style={{ height: COVER_HEIGHT - SHEET_OVERLAP }} />
+          {/* The cover sits behind the scroll view; this spacer over it is
+              what a tap on the photo actually lands on. */}
+          {highline.cover_image ? (
+            <Pressable
+              onPress={() => router.push(`/highline/${highlineID}/photo`)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={t('app.highline.photo.open')}
+              accessibilityHint={t('app.highline.photo.openHint')}
+              style={{ height: COVER_HEIGHT - SHEET_OVERLAP }}
+            />
+          ) : (
+            <View style={{ height: COVER_HEIGHT - SHEET_OVERLAP }} />
+          )}
           {/* Content sheet over the cover */}
           <View className="bg-gray-100 rounded-t-3xl px-4 pt-6 gap-6 flex-1 min-h-screen">
             <HighlineSummary highline={highline} />

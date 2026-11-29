@@ -5,19 +5,26 @@ import { useState } from "react";
 import ReactDOMServer from "react-dom/server";
 import { Marker, useMapEvent } from "react-leaflet";
 
+import { useMountEffect } from "@/hooks/use-mount-effect";
+
+import { getLastMapView, getLastUserLocation } from "./map-view-store";
+
 export function UserLocationMarker({
   focusedMarker,
 }: {
   focusedMarker: string | null;
 }) {
-  const [position, setPosition] = useState<LatLng | null>(null);
+  const [position, setPosition] = useState<LatLng | null>(getLastUserLocation);
 
-  const map = useMapEvent("locationfound", () => {
-    if (focusedMarker) return;
-    map.locate().on("locationfound", function (e) {
-      setPosition(e.latlng);
-      map.flyTo(e.latlng, map.getZoom());
-    });
+  const map = useMapEvent("locationfound", (e) => {
+    setPosition(e.latlng);
+  });
+
+  // Only locate on the first open; a focused highline or a restored view
+  // already decides where the map should be.
+  useMountEffect(() => {
+    if (focusedMarker || getLastMapView()) return;
+    map.locate();
   });
 
   const iconHTML = ReactDOMServer.renderToString(

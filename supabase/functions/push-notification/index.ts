@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { supabaseAdmin } from "../_shared/supabase-admin.ts";
+import { readSupabaseApiKey } from "../_shared/supabase-api-keys.ts";
 import {
   Expo,
   ExpoPushMessage,
@@ -12,7 +13,6 @@ type Locales = "pt" | "en";
 interface PushTokenInfo {
   token: string;
   language: Locales | null;
-  profile_id?: string;
 }
 
 // Type for the localized title/body objects
@@ -297,8 +297,7 @@ async function fetchTargetTokens(
       .from("push_tokens")
       .select(`
         token,
-        language,
-        profile_id
+        language
       `)
       .eq("profile_id", notificationRecord.user_id);
 
@@ -325,8 +324,7 @@ async function fetchTargetTokens(
       .from("push_tokens")
       .select(`
         token, 
-        language,
-        profile_id
+        language
       `);
 
     if (error) {
@@ -354,60 +352,26 @@ async function sha256(value: string): Promise<Uint8Array> {
 }
 
 /** Compares digests so the time taken does not depend on the secret. */
-async function matchesAny(
+async function matchesKey(
   presented: string,
-  candidates: string[],
+  expected: string,
 ): Promise<boolean> {
-  const presentedDigest = await sha256(presented);
-  let matched = false;
-  for (const candidate of candidates) {
-    const candidateDigest = await sha256(candidate);
-    let diff = 0;
-    for (let i = 0; i < presentedDigest.length; i++) {
-      diff |= presentedDigest[i] ^ candidateDigest[i];
-    }
-    matched ||= diff === 0;
+  const [presentedDigest, expectedDigest] = await Promise.all([
+    sha256(presented),
+    sha256(expected),
+  ]);
+  let diff = 0;
+  for (let i = 0; i < presentedDigest.length; i++) {
+    diff |= presentedDigest[i] ^ expectedDigest[i];
   }
-  return matched;
+  return diff === 0;
 }
 
-/**
- * Only the notifications webhook may trigger a push. Without this check anyone
- * holding the public publishable key could post a fake INSERT payload and
- * broadcast to every device.
- *
- * The webhook sends one of the project's sb_secret_ keys on the `apikey`
- * header. Those keys are not JWTs, so `verify_jwt` is off for this function
- * and the key is checked here against SUPABASE_SECRET_KEYS, the JSON
- * dictionary of secret keys the platform injects.
- */
+// The database dispatcher sends its dedicated secret on the apikey header.
 async function isAuthorizedWebhook(req: Request): Promise<boolean> {
   const apiKey = req.headers.get("apikey");
-  if (apiKey) {
-    let secretKeys: string[] = [];
-    try {
-      secretKeys = Object.values(
-        JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"),
-      ).filter((key): key is string => typeof key === "string" && key !== "");
-    } catch {
-      console.error("SUPABASE_SECRET_KEYS is not valid JSON");
-    }
-    if (secretKeys.length > 0 && await matchesAny(apiKey, secretKeys)) {
-      return true;
-    }
-  }
-
-  // Transitional: until 20261117153638_notifications_webhook_secret_key runs,
-  // the webhook still sends the legacy service_role JWT as a bearer token.
-  // An exact match is required, since `verify_jwt` no longer checks it.
-  // Remove once the migration is applied on every project.
-  const legacyServiceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const bearer = req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
-  if (legacyServiceRoleKey && bearer) {
-    return await matchesAny(bearer, [legacyServiceRoleKey]);
-  }
-
-  return false;
+  const expectedKey = readSupabaseApiKey("secret", "notifications_webhook");
+  return apiKey && expectedKey ? await matchesKey(apiKey, expectedKey) : false;
 }
 
 Deno.serve(async (req) => {
