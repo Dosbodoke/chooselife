@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactDOMServer from "react-dom/server";
 import { Marker, useMapEvent } from "react-leaflet";
 
-import { getLastMapView, getLastUserLocation } from "./MapViewMemory";
+import { getLastMapView, getLastUserLocation } from "./map-view-store";
 
 export function UserLocationMarker({
   focusedMarker,

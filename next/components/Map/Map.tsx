@@ -11,11 +11,8 @@ import { MapContainer } from "react-leaflet";
 
 import { MapControls } from "./Controls";
 import { LocationPicker } from "./LocationPicker";
-import {
-  DEFAULT_MAP_VIEW,
-  getLastMapView,
-  MapViewMemory,
-} from "./MapViewMemory";
+import { DEFAULT_MAP_VIEW, getLastMapView } from "./map-view-store";
+import { MapViewMemory } from "./MapViewMemory";
 import { Markers } from "./Markers";
 import { Selected } from "./Selected";
 import { UserLocationMarker } from "./UserLocationMarker";
