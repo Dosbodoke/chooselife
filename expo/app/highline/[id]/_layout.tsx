@@ -29,6 +29,16 @@ export default function HighlineLayout() {
         }}
       />
       <Stack.Screen
+        name="photo"
+        // One viewer at a time, however fast the cover is tapped.
+        dangerouslySingular
+        options={{
+          headerShown: false,
+          presentation: 'transparentModal',
+          animation: 'fade',
+        }}
+      />
+      <Stack.Screen
         name="edit"
         options={{
           presentation: 'modal',
