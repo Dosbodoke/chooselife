@@ -267,7 +267,12 @@ export function AnimatedSplashScreen() {
         style={[StyleSheet.absoluteFill, upperStyle]}
         pointerEvents="none"
       >
-        <Canvas style={StyleSheet.absoluteFill} onSize={canvasSize}>
+        <Canvas
+          style={StyleSheet.absoluteFill}
+          onLayout={({ nativeEvent: { layout } }) => {
+            canvasSize.set({ width: layout.width, height: layout.height });
+          }}
+        >
           <Path
             path={backupPath}
             start={backupStart}
