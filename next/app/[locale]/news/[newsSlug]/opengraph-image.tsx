@@ -23,9 +23,7 @@ export default async function Image({
   const cleanNewsSlug = newsSlug.split("?")[0].trim();
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
   const supabase = createClient<Database>(supabaseUrl, supabaseKey);
 
   const { data, error } = await supabase

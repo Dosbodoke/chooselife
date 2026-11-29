@@ -179,11 +179,11 @@ delivers it through the `push-notification` Edge Function. It refuses
 broadcasts, people with nothing due or no registered device, and a repeat
 within 20 hours.
 
-Environments without an existing notifications webhook use the private push
-dispatcher. Configure `project_url` and the legacy JWT `service_role_key` in
-Supabase Vault for that environment. The dispatcher reads them at runtime and
-keeps credentials out of trigger arguments. Local databases without those
-settings skip external delivery. Existing dashboard webhooks are preserved.
+The private push dispatcher reads `project_url` and
+`notifications_webhook_key` from Supabase Vault and sends the webhook key in
+the `apikey` header. The Vault entry must contain the Supabase secret API key
+named `notifications_webhook` for the same project. Local databases without
+those entries skip external delivery.
 
 Admins can waive selected overdue recurring contributions of one person with
 `waive_recurring_contributions(organization_id, user_id, obligation_ids, reason)`.
@@ -201,18 +201,7 @@ undo command. The admin workspace reads the audit through
 table directly. These authenticated RPCs use `SECURITY DEFINER` intentionally
 and check association-admin permissions before returning data or making changes.
 
-## Cron Jobs Secrets
-
-Some migrations schedule cron jobs that require secrets to run. You need to [set them up in the Supabase Vault](https://supabase.com/docs/guides/database/vault).
-You can do this by settling it up trough the dashboard or by running the following commands in the Supabase SQL Editor.
-
-Replace the placeholder values with your actual project reference and service role key.
-
-```sql
--- Run this in your Supabase SQL Editor:
-select vault.create_secret('https://<your-project-ref>.supabase.co', 'project_url', 'URL for the Supabase project');
-select vault.create_secret('<your-secret-key>', 'secret_key', 'Supabase Secret key');
-```
+## Cron Jobs
 
 The old `daily-renewal-check` job is removed by the retained billing
 reconciliation migration. The current declared jobs are the three festival jobs
