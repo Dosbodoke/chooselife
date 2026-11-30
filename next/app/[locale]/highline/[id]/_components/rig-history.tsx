@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { profilePictureUrl } from "@/lib/storage/r2";
 import { cn } from "@/lib/utils";
 
+import { RigAnchorThumbnails } from "./anchor-photos";
 import { getAppUrl } from "./app-link";
 
 const MAX_VISIBLE_RIGGERS = 5;
@@ -59,6 +60,7 @@ export function RigHistory({ highlineId }: { highlineId: string }) {
             {data.map((setup, index) => (
               <TimelineItem
                 key={setup.id}
+                highlineId={highlineId}
                 setup={setup}
                 profiles={profiles}
                 isFirst={index === 0}
@@ -142,11 +144,13 @@ function RigAction({
 }
 
 function TimelineItem({
+  highlineId,
   setup,
   profiles,
   isFirst,
   isLast,
 }: {
+  highlineId: string;
   setup: Setup[number];
   profiles: Map<string, RiggerProfile> | undefined;
   isFirst: boolean;
@@ -191,6 +195,7 @@ function TimelineItem({
           />
         </div>
         <Riggers riggers={setup.riggers} profiles={profiles} />
+        <RigAnchorThumbnails highlineId={highlineId} setupId={setup.id} />
       </div>
     </li>
   );
