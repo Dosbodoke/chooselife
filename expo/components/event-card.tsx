@@ -3,44 +3,39 @@ import ContestsBgImage from '~/assets/images/contest.webp';
 import EducationBgImage from '~/assets/images/education.webp';
 // Import category background image
 import FestivalBgImage from '~/assets/images/festival.webp';
+import {
+  BottomSheetBackdrop,
+  BottomSheetFooter,
+  BottomSheetModal,
+  BottomSheetScrollView,
+  type BottomSheetBackdropProps,
+  type BottomSheetFooterProps,
+} from '@gorhom/bottom-sheet';
+import * as Haptics from 'expo-haptics';
 import { Image, ImageSource } from 'expo-image';
-import { Link } from 'expo-router';
 import {
   CalendarIcon,
-  ChevronDownIcon,
+  ChevronRightIcon,
   MapPinIcon,
   ShareIcon,
   TicketIcon,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
-import Animated, {
-  FadeInUp,
-  FadeOut,
-  interpolate,
-  LinearTransition,
-  useAnimatedStyle,
-} from 'react-native-reanimated';
+import { Linking, Pressable, View } from 'react-native';
 import { Markdown } from 'react-native-remark';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '~/context/i18n';
 import { useShare } from '~/hooks/use-share';
 import { ISAIcon } from '~/lib/icons/isa';
-import { DAMPING } from '~/utils/constants';
 import { htmlToMarkdown } from '~/utils/html-utils';
 
 import { StyledSquircle } from '~/components/styled';
-import { Button } from '~/components/ui/button';
 import { Icon } from '~/components/ui/icon';
+import { PrimaryButton } from '~/components/ui/primary-button';
 import { Skeleton } from '~/components/ui/skeleton';
 import { Text } from '~/components/ui/text';
-
-const AnimatedSquircle = Animated.createAnimatedComponent(StyledSquircle);
-
-export const _layoutAnimation = LinearTransition.springify().damping(DAMPING);
-export const _exitingAnimation = FadeOut.springify().damping(DAMPING);
-export const _enteringAnimation = FadeInUp.springify().damping(DAMPING);
 
 /** Get gradient for event category */
 function getCategoryGradient(): string {
@@ -210,18 +205,164 @@ const ISABadge: React.FC = () => {
   );
 };
 
-export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
+const SHEET_RADIUS = 36;
+/** Pinned CTA: button height plus the footer's vertical padding. */
+const SHEET_FOOTER_HEIGHT = 56 + 12 + 12;
+
+/** Full details for one event; long descriptions scroll inside the sheet. */
+const EventDetailsSheet: React.FC<{
+  ref: React.RefObject<BottomSheetModal | null>;
+  event: Event;
+  isFromISA: boolean;
+  startDate: Date;
+  onShare: () => void;
+}> = ({ ref, event, isFromISA, startDate, onShare }) => {
   const { t } = useTranslation();
   const { locale } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const { top, bottom } = useSafeAreaInsets();
+  const registrationUrl = event.registration_url;
+
+  const renderBackdrop = useCallback(
+    (props: BottomSheetBackdropProps) => (
+      <BottomSheetBackdrop
+        {...props}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+        opacity={0.25}
+      />
+    ),
+    [],
+  );
+
+  const renderFooter = useCallback(
+    (props: BottomSheetFooterProps) =>
+      registrationUrl ? (
+        <BottomSheetFooter {...props}>
+          <View
+            className="bg-card border-t border-border/50 px-5 pt-3"
+            style={{ paddingBottom: Math.max(bottom, 12) }}
+          >
+            <PrimaryButton
+              label={
+                isFromISA
+                  ? t('components.event-card.viewDetails')
+                  : t('components.event-card.book')
+              }
+              onPress={() => Linking.openURL(registrationUrl)}
+            />
+          </View>
+        </BottomSheetFooter>
+      ) : null,
+    [registrationUrl, isFromISA, bottom, t],
+  );
+
+  return (
+    <BottomSheetModal
+      ref={ref}
+      backdropComponent={renderBackdrop}
+      footerComponent={renderFooter}
+      backgroundStyle={{ borderRadius: SHEET_RADIUS }}
+      // Never grow under the status bar or Dynamic Island.
+      topInset={top + 16}
+      enablePanDownToClose
+    >
+      <BottomSheetScrollView
+        contentContainerClassName="px-5 pt-1 gap-5"
+        contentContainerStyle={{
+          paddingBottom:
+            (registrationUrl ? SHEET_FOOTER_HEIGHT : 0) + bottom + 16,
+        }}
+      >
+        {/* Header */}
+        <View className="gap-3">
+          <View className="flex-row items-start gap-3">
+            <Text
+              accessibilityRole="header"
+              className="flex-1 text-2xl font-bold text-foreground leading-tight"
+            >
+              {event.title}
+            </Text>
+            <Pressable
+              onPress={onShare}
+              accessibilityRole="button"
+              hitSlop={8}
+              className="size-9 items-center justify-center rounded-full bg-muted/60 active:bg-muted"
+            >
+              <Icon as={ShareIcon} className="size-4 text-foreground" />
+            </Pressable>
+          </View>
+
+          <View className="flex-row items-center gap-1.5">
+            <Icon as={MapPinIcon} className="size-4 text-primary" />
+            <Text className="flex-1 text-[15px] text-muted-foreground">
+              {event.city}
+              {event.state ? `, ${event.state}` : ''}
+              {event.country ? ` · ${event.country}` : ''}
+            </Text>
+          </View>
+
+          {/* Info Pills */}
+          <View className="flex-row flex-wrap gap-2">
+            <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
+              <Icon as={CalendarIcon} className="size-4 text-primary" />
+              <Text className="text-sm font-medium text-foreground">
+                {formatEventDate(
+                  startDate,
+                  event.end_date ? new Date(event.end_date) : undefined,
+                  locale,
+                )}
+              </Text>
+            </View>
+            {isFromISA ? (
+              <CategoryBadge type={event.type} />
+            ) : (
+              event.type && (
+                <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
+                  <Icon as={TicketIcon} className="size-4 text-primary" />
+                  <Text className="text-sm font-medium capitalize text-foreground">
+                    {event.type}
+                  </Text>
+                </View>
+              )
+            )}
+          </View>
+        </View>
+
+        {/* Description */}
+        {event.description && (
+          <View className="border-t border-border/50 pt-5">
+            {isFromISA ? (
+              <Markdown
+                markdown={htmlToMarkdown(event.description).replace(
+                  // ISA prefixes every description with a "Description:" label.
+                  /^\s*Description:\s*/i,
+                  '',
+                )}
+              />
+            ) : (
+              <Text className="text-[15px] text-muted-foreground leading-relaxed">
+                {event.description}
+              </Text>
+            )}
+          </View>
+        )}
+      </BottomSheetScrollView>
+    </BottomSheetModal>
+  );
+};
+
+export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
+  const { locale } = useI18n();
+  const sheetRef = useRef<BottomSheetModal>(null);
 
   const isFromISA = isISAEvent(event);
   const eventType: CategoryImageType = isFromISA
     ? getCategoryLabel(event.type)
     : 'festival';
 
-  const toggleExpand = () => {
-    setExpanded((prev) => !prev);
+  const openDetails = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    sheetRef.current?.present();
   };
 
   const { share } = useShare();
@@ -234,13 +375,6 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
     share({ title, url, type: 'default' });
   };
 
-  const rotateStyle = useAnimatedStyle(() => {
-    const rotation = interpolate(expanded ? 1 : 0, [0, 1], [0, 180]);
-    return {
-      transform: [{ rotate: `${rotation}deg` }],
-    };
-  });
-
   // Get start date info
   const startDate = new Date(event.start_date);
   const monthShort = startDate
@@ -249,8 +383,7 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
   const dayOfMonth = startDate.getDate();
 
   return (
-    <AnimatedSquircle
-      layout={_layoutAnimation}
+    <StyledSquircle
       className="w-full bg-card border border-border/40 overflow-hidden rounded-3xl"
       cornerSmoothing={0.8}
       style={{
@@ -275,7 +408,7 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
 
       {/* ISA Badge - Bottom Right */}
       {isFromISA && <ISABadge />}
-      <Pressable onPress={toggleExpand} className="active:bg-muted/30">
+      <Pressable onPress={openDetails} className="active:bg-muted/30">
         <View className="pr-4 py-0">
           <View className="flex-row gap-4">
             {/* Date Box - With optional image or category gradient */}
@@ -313,13 +446,11 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
                       className="size-4 text-muted-foreground"
                     />
                   </Pressable>
-                  {/* Expand Button */}
-                  <Animated.View style={rotateStyle}>
-                    <Icon
-                      as={ChevronDownIcon}
-                      className="size-5 text-muted-foreground"
-                    />
-                  </Animated.View>
+                  {/* Opens the details sheet */}
+                  <Icon
+                    as={ChevronRightIcon}
+                    className="size-5 text-muted-foreground"
+                  />
                 </View>
               </View>
 
@@ -345,76 +476,16 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
             </View>
           </View>
         </View>
-
-        {/* Expanded Content */}
-        {expanded && (
-          <Animated.View
-            entering={_enteringAnimation}
-            exiting={_exitingAnimation}
-          >
-            <View className="px-4 pb-4">
-              <View className="border-t border-border/50 pt-4 gap-4">
-                {/* Description */}
-                {event.description && (
-                  <View>
-                    {isFromISA ? (
-                      <View className="text-sm">
-                        <Markdown
-                          markdown={htmlToMarkdown(event.description)}
-                        />
-                      </View>
-                    ) : (
-                      <Text className="text-sm text-muted-foreground leading-relaxed">
-                        {event.description}
-                      </Text>
-                    )}
-                  </View>
-                )}
-
-                {/* Info Pills */}
-                <View className="flex-row flex-wrap gap-2">
-                  {/* Date Range Pill */}
-                  <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
-                    <Icon as={CalendarIcon} className="size-4 text-primary" />
-                    <Text className="text-sm font-medium text-foreground">
-                      {formatEventDate(
-                        startDate,
-                        event.end_date ? new Date(event.end_date) : undefined,
-                        locale,
-                      )}
-                    </Text>
-                  </View>
-
-                  {/* Event Type Pill (for internal events) */}
-                  {!isFromISA && event.type && (
-                    <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
-                      <Icon as={TicketIcon} className="size-4 text-primary" />
-                      <Text className="text-sm font-medium capitalize text-foreground">
-                        {event.type}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Registration Link */}
-                {event.registration_url && (
-                  // @ts-expect-error: External Link - Expo Router handles this
-                  <Link asChild href={event.registration_url}>
-                    <Button className="mt-1" size="default">
-                      <Text className="font-semibold text-primary-foreground">
-                        {isFromISA
-                          ? t('components.event-card.viewDetails')
-                          : t('components.event-card.book')}
-                      </Text>
-                    </Button>
-                  </Link>
-                )}
-              </View>
-            </View>
-          </Animated.View>
-        )}
       </Pressable>
-    </AnimatedSquircle>
+
+      <EventDetailsSheet
+        ref={sheetRef}
+        event={event}
+        isFromISA={isFromISA}
+        startDate={startDate}
+        onShare={handleShare}
+      />
+    </StyledSquircle>
   );
 };
 
