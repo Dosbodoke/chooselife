@@ -18,13 +18,23 @@ const CARD_GAP = 12;
 const SCREEN_GUTTER = 16;
 
 type QuickAction = {
-  id: 'setupSimulator' | 'learn';
+  id: 'setupSimulator' | 'learn' | 'knots';
   href: Href;
   icon: LucideIcon;
   gradient: [from: string, to: string];
 };
 
 const QUICK_ACTIONS: QuickAction[] = [
+  ...(__DEV__
+    ? [
+        {
+          id: 'knots' as const,
+          href: '/knots/figure-eight' as Href,
+          icon: BookIcon,
+          gradient: ['#D99B68', '#995129'] as [string, string],
+        },
+      ]
+    : []),
   {
     id: 'setupSimulator',
     href: '/setup-simulator',

@@ -117,6 +117,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     "expo-status-bar",
     "expo-image",
+    "expo-video",
     "expo-sharing",
     "./plugins/with-map-app-queries.cjs",
     "expo-apple-authentication",

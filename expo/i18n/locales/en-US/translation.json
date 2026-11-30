@@ -340,6 +340,11 @@
             "eyebrow": "Guide",
             "title": "Learn",
             "description": "The beginner highline guide, step by step"
+          },
+          "knots": {
+            "title": "Figure Eight follow-through",
+            "description": "Alpine braid · Animation preview",
+            "eyebrow": "3D · Preview"
           }
         },
         "sections": {
@@ -1058,5 +1063,40 @@
       "description": "A newer, better version of ChooseLife is available. Update to keep your experience safe and smooth.",
       "updateNow": "Update Now"
     }
+  },
+  "knots": {
+    "title": "Figure Eight follow-through",
+    "step": "Step {{current}} of {{total}}",
+    "error": "The bundled video could not be loaded. Try again.",
+    "retry": "Try again",
+    "play": "Play step",
+    "pause": "Pause",
+    "speed": "Change playback speed",
+    "previous": "Previous",
+    "next": "Next",
+    "chapters": {
+      "loop": {
+        "title": "Form the initial loop",
+        "body": "Follow the dark working end as it forms the first loop. The standing part feeds in from the left."
+      },
+      "thread": {
+        "title": "Complete the initial eight",
+        "body": "Watch the working end go around the standing part and through the first opening."
+      },
+      "attachment": {
+        "title": "Pass the tie-in points",
+        "body": "The working end passes through both schematic tie-in points before returning toward the knot."
+      },
+      "retrace": {
+        "title": "Retrace the original knot",
+        "body": "Follow the original path in reverse. Keep the returning strand alongside the first strand at every turn."
+      },
+      "inspect": {
+        "title": "Inspect the paired strands",
+        "body": "Trace the two strands around the entire eight. The working end exits beside the standing part. This open view is for inspecting the path."
+      }
+    },
+    "close": "Close",
+    "tapHint": "Tap to play the step"
   }
 }
