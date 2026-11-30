@@ -18,13 +18,23 @@ const CARD_GAP = 12;
 const SCREEN_GUTTER = 16;
 
 type QuickAction = {
-  id: 'setupSimulator' | 'learn';
+  id: 'setupSimulator' | 'learn' | 'knots';
   href: Href;
   icon: LucideIcon;
   gradient: [from: string, to: string];
 };
 
 const QUICK_ACTIONS: QuickAction[] = [
+  ...(__DEV__
+    ? [
+        {
+          id: 'knots' as const,
+          href: '/knots/figure-eight' as Href,
+          icon: BookIcon,
+          gradient: ['#D99B68', '#995129'] as [string, string],
+        },
+      ]
+    : []),
   {
     id: 'setupSimulator',
     href: '/setup-simulator',
@@ -100,7 +110,11 @@ const QuickActionCard: React.FC<{ action: QuickAction; width: number }> = ({
                 <Stop offset="1" stopColor={action.gradient[1]} />
               </LinearGradient>
             </Defs>
-            <Rect width={width} height={CARD_HEIGHT} fill={`url(#${gradientId})`} />
+            <Rect
+              width={width}
+              height={CARD_HEIGHT}
+              fill={`url(#${gradientId})`}
+            />
           </Svg>
 
           <View
@@ -136,7 +150,12 @@ const QuickActionCard: React.FC<{ action: QuickAction; width: number }> = ({
             <Text className="text-xs font-semibold text-white">
               {t('app.(tabs).home.quickActions.open')}
             </Text>
-            <Icon as={ArrowRightIcon} size={13} color="#fff" strokeWidth={2.5} />
+            <Icon
+              as={ArrowRightIcon}
+              size={13}
+              color="#fff"
+              strokeWidth={2.5}
+            />
           </View>
         </View>
       </Pressable>
