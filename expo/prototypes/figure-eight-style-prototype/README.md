@@ -20,6 +20,6 @@ Renders use Cycles on CPU by default (24 samples with denoising); set `KNOT_REND
 
 Reference consulted for knot structure: [Animated Knots, Figure Eight follow-through](https://www.animatedknots.com/figure-8-follow-through-loop-knot). Reference images were inspected temporarily and are not included in this artifact. Geometry and renders are original.
 
-Verdict: pending user choice. Do not promote any variant into production yet. The capture branch records the three alternatives; there is no validated decision to apply to the app.
+Verdict: the user selected **A — Alpine braid**. Carry forward the orange woven rope, dark working-end marker and warm studio lighting. This approves the visual direction only; knot geometry, harness attachment and the tying animation still need validation. Preserve B and C as discarded alternatives on the capture branch. No production app code is changed.
 
 Capture branch: `prototype/figure-eight-visual-styles`. Related implementation issue: [#325](https://github.com/Dosbodoke/chooselife/issues/325).
