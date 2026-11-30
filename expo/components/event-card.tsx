@@ -12,17 +12,30 @@ import {
   ShareIcon,
   TicketIcon,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import {
+  BottomSheetBackdrop,
+  BottomSheetModal,
+  BottomSheetScrollView,
+  type BottomSheetBackdropProps,
+} from '@gorhom/bottom-sheet';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Animated, {
+  Easing,
+  Extrapolation,
+  FadeIn,
   FadeInUp,
   FadeOut,
   interpolate,
   LinearTransition,
   useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { Markdown } from 'react-native-remark';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '~/context/i18n';
 import { useShare } from '~/hooks/use-share';
@@ -210,10 +223,184 @@ const ISABadge: React.FC = () => {
   );
 };
 
-export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
+// PROTOTYPE: four ways to reveal an event's details, picked with ?variant=.
+export type ExpandVariant = 'A' | 'B' | 'C' | 'D';
+export const EXPAND_VARIANTS = [
+  { key: 'A', name: 'Current' },
+  { key: 'B', name: 'Measured accordion' },
+  { key: 'C', name: 'Layout transitions' },
+  { key: 'D', name: 'Details sheet' },
+] as const satisfies readonly { key: ExpandVariant; name: string }[];
+
+const EXPAND_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const EXPAND_TIMING = { duration: 340, easing: EXPAND_EASING };
+export const _smoothLayout = LinearTransition.duration(340).easing(
+  EXPAND_EASING,
+);
+
+/**
+ * Variant B: the body's height is driven frame by frame from its measured
+ * size, so the card grows and the cards below are pushed by real layout
+ * instead of jumping when a layout animation gives up.
+ */
+const MeasuredBody: React.FC<{
+  progress: SharedValue<number>;
+  children: React.ReactNode;
+}> = ({ progress, children }) => {
+  const contentHeight = useSharedValue(0);
+
+  const clipStyle = useAnimatedStyle(() => ({
+    height: contentHeight.get() * progress.get(),
+  }));
+  const contentStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.get(), [0.3, 1], [0, 1], Extrapolation.CLAMP),
+    transform: [
+      { translateY: interpolate(progress.get(), [0, 1], [-12, 0]) },
+    ],
+  }));
+
+  return (
+    <Animated.View style={[{ overflow: 'hidden' }, clipStyle]}>
+      <Animated.View
+        style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, contentStyle]}
+        onLayout={(e) => contentHeight.set(e.nativeEvent.layout.height)}
+      >
+        {children}
+      </Animated.View>
+    </Animated.View>
+  );
+};
+
+/** Description, dates and registration link shown once a card is opened. */
+const EventDetails: React.FC<{
+  event: Event;
+  isFromISA: boolean;
+  startDate: Date;
+}> = ({ event, isFromISA, startDate }) => {
   const { t } = useTranslation();
   const { locale } = useI18n();
+
+  return (
+    <View className="gap-4">
+      {/* Description */}
+      {event.description && (
+        <View>
+          {isFromISA ? (
+            <View className="text-sm">
+              <Markdown markdown={htmlToMarkdown(event.description)} />
+            </View>
+          ) : (
+            <Text className="text-sm text-muted-foreground leading-relaxed">
+              {event.description}
+            </Text>
+          )}
+        </View>
+      )}
+
+      {/* Info Pills */}
+      <View className="flex-row flex-wrap gap-2">
+        {/* Date Range Pill */}
+        <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
+          <Icon as={CalendarIcon} className="size-4 text-primary" />
+          <Text className="text-sm font-medium text-foreground">
+            {formatEventDate(
+              startDate,
+              event.end_date ? new Date(event.end_date) : undefined,
+              locale,
+            )}
+          </Text>
+        </View>
+
+        {/* Event Type Pill (for internal events) */}
+        {!isFromISA && event.type && (
+          <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
+            <Icon as={TicketIcon} className="size-4 text-primary" />
+            <Text className="text-sm font-medium capitalize text-foreground">
+              {event.type}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Registration Link */}
+      {event.registration_url && (
+        // @ts-expect-error: External Link - Expo Router handles this
+        <Link asChild href={event.registration_url}>
+          <Button className="mt-1" size="default">
+            <Text className="font-semibold text-primary-foreground">
+              {isFromISA
+                ? t('components.event-card.viewDetails')
+                : t('components.event-card.book')}
+            </Text>
+          </Button>
+        </Link>
+      )}
+    </View>
+  );
+};
+
+/** Variant D: details open in a sheet, so the list itself never moves. */
+const EventDetailsSheet: React.FC<{
+  ref: React.RefObject<BottomSheetModal | null>;
+  event: Event;
+  isFromISA: boolean;
+  startDate: Date;
+}> = ({ ref, event, isFromISA, startDate }) => {
+  const { bottom } = useSafeAreaInsets();
+  const renderBackdrop = (props: BottomSheetBackdropProps) => (
+    <BottomSheetBackdrop
+      {...props}
+      appearsOnIndex={0}
+      disappearsOnIndex={-1}
+      opacity={0.25}
+    />
+  );
+
+  return (
+    <BottomSheetModal
+      ref={ref}
+      backdropComponent={renderBackdrop}
+      backgroundStyle={{ borderRadius: 36 }}
+      enablePanDownToClose
+    >
+      <BottomSheetScrollView
+        contentContainerClassName="px-5 pt-2 gap-4"
+        contentContainerStyle={{ paddingBottom: bottom + 16 }}
+      >
+        <View className="gap-2">
+          <Text className="text-xl font-bold text-foreground leading-tight">
+            {event.title}
+          </Text>
+          <View className="flex-row items-center gap-1.5">
+            <Icon as={MapPinIcon} className="size-3.5 text-primary" />
+            <Text className="text-sm font-medium text-muted-foreground">
+              {event.city}
+              {event.state ? `, ${event.state}` : ''}
+              {event.country ? ` · ${event.country}` : ''}
+            </Text>
+          </View>
+        </View>
+        <View className="border-t border-border/50 pt-4">
+          <EventDetails
+            event={event}
+            isFromISA={isFromISA}
+            startDate={startDate}
+          />
+        </View>
+      </BottomSheetScrollView>
+    </BottomSheetModal>
+  );
+};
+
+export const EventCard: React.FC<{
+  event: Event;
+  expandVariant?: ExpandVariant;
+}> = ({ event, expandVariant = 'A' }) => {
+  const { locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
+  const progress = useSharedValue(0);
+  const sheetRef = useRef<BottomSheetModal>(null);
 
   const isFromISA = isISAEvent(event);
   const eventType: CategoryImageType = isFromISA
@@ -221,7 +408,14 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
     : 'festival';
 
   const toggleExpand = () => {
-    setExpanded((prev) => !prev);
+    if (expandVariant === 'D') {
+      sheetRef.current?.present();
+      return;
+    }
+    const next = !expanded;
+    setExpanded(next);
+    setHasOpened(true);
+    progress.set(withTiming(next ? 1 : 0, EXPAND_TIMING));
   };
 
   const { share } = useShare();
@@ -235,9 +429,10 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
   };
 
   const rotateStyle = useAnimatedStyle(() => {
-    const rotation = interpolate(expanded ? 1 : 0, [0, 1], [0, 180]);
+    if (expandVariant === 'D') return { transform: [{ rotate: '-90deg' }] };
+    const turn = expandVariant === 'A' ? (expanded ? 1 : 0) : progress.get();
     return {
-      transform: [{ rotate: `${rotation}deg` }],
+      transform: [{ rotate: `${interpolate(turn, [0, 1], [0, 180])}deg` }],
     };
   });
 
@@ -248,9 +443,27 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
     .toUpperCase();
   const dayOfMonth = startDate.getDate();
 
+  const details = (
+    <View className="px-4 pb-4">
+      <View className="border-t border-border/50 pt-4">
+        <EventDetails
+          event={event}
+          isFromISA={isFromISA}
+          startDate={startDate}
+        />
+      </View>
+    </View>
+  );
+
   return (
     <AnimatedSquircle
-      layout={_layoutAnimation}
+      layout={
+        expandVariant === 'A'
+          ? _layoutAnimation
+          : expandVariant === 'C'
+            ? _smoothLayout
+            : undefined
+      }
       className="w-full bg-card border border-border/40 overflow-hidden rounded-3xl"
       cornerSmoothing={0.8}
       style={{
@@ -347,73 +560,35 @@ export const EventCard: React.FC<{ event: Event }> = ({ event }) => {
         </View>
 
         {/* Expanded Content */}
-        {expanded && (
+        {expandVariant === 'A' && expanded && (
           <Animated.View
             entering={_enteringAnimation}
             exiting={_exitingAnimation}
           >
-            <View className="px-4 pb-4">
-              <View className="border-t border-border/50 pt-4 gap-4">
-                {/* Description */}
-                {event.description && (
-                  <View>
-                    {isFromISA ? (
-                      <View className="text-sm">
-                        <Markdown
-                          markdown={htmlToMarkdown(event.description)}
-                        />
-                      </View>
-                    ) : (
-                      <Text className="text-sm text-muted-foreground leading-relaxed">
-                        {event.description}
-                      </Text>
-                    )}
-                  </View>
-                )}
-
-                {/* Info Pills */}
-                <View className="flex-row flex-wrap gap-2">
-                  {/* Date Range Pill */}
-                  <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
-                    <Icon as={CalendarIcon} className="size-4 text-primary" />
-                    <Text className="text-sm font-medium text-foreground">
-                      {formatEventDate(
-                        startDate,
-                        event.end_date ? new Date(event.end_date) : undefined,
-                        locale,
-                      )}
-                    </Text>
-                  </View>
-
-                  {/* Event Type Pill (for internal events) */}
-                  {!isFromISA && event.type && (
-                    <View className="flex-row items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl">
-                      <Icon as={TicketIcon} className="size-4 text-primary" />
-                      <Text className="text-sm font-medium capitalize text-foreground">
-                        {event.type}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Registration Link */}
-                {event.registration_url && (
-                  // @ts-expect-error: External Link - Expo Router handles this
-                  <Link asChild href={event.registration_url}>
-                    <Button className="mt-1" size="default">
-                      <Text className="font-semibold text-primary-foreground">
-                        {isFromISA
-                          ? t('components.event-card.viewDetails')
-                          : t('components.event-card.book')}
-                      </Text>
-                    </Button>
-                  </Link>
-                )}
-              </View>
-            </View>
+            {details}
+          </Animated.View>
+        )}
+        {expandVariant === 'B' && hasOpened && (
+          <MeasuredBody progress={progress}>{details}</MeasuredBody>
+        )}
+        {expandVariant === 'C' && expanded && (
+          <Animated.View
+            layout={_smoothLayout}
+            entering={FadeIn.duration(220).delay(120)}
+            exiting={FadeOut.duration(120)}
+          >
+            {details}
           </Animated.View>
         )}
       </Pressable>
+      {expandVariant === 'D' && (
+        <EventDetailsSheet
+          ref={sheetRef}
+          event={event}
+          isFromISA={isFromISA}
+          startDate={startDate}
+        />
+      )}
     </AnimatedSquircle>
   );
 };

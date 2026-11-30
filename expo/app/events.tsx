@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { CalendarDaysIcon } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
@@ -19,7 +19,14 @@ import {
   SupabaseProvider,
 } from "@chooselife/ui"
 
-import { EventCard, EventCardSkeleton } from '~/components/event-card';
+import {
+  _smoothLayout,
+  EventCard,
+  EventCardSkeleton,
+  EXPAND_VARIANTS,
+  type ExpandVariant,
+} from '~/components/event-card';
+import { PrototypeSwitcher } from '~/components/prototype-switcher';
 import { Icon } from '~/components/ui/icon';
 import { Text } from '~/components/ui/text';
 import { DAMPING } from '~/utils/constants';
@@ -66,6 +73,10 @@ const EventsPage = () => {
   const { locale } = useI18n();
   const { filteredEvents, query } = useEvents();
   const headerHeight = useHeaderHeight();
+  // PROTOTYPE: ?variant= picks how event cards expand.
+  const router = useRouter();
+  const { variant = 'A' } = useLocalSearchParams<{ variant?: ExpandVariant }>();
+  const groupLayout = variant === 'C' ? _smoothLayout : undefined;
   
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilterType>('all');
   const [countryFilter, setCountryFilter] = useState<string>('all');
@@ -173,9 +184,9 @@ const EventsPage = () => {
               </View>
             ) : (
               /* --- Loaded State --- */
-              <View className="gap-6">
+              <Animated.View layout={groupLayout} className="gap-6">
                 {monthKeys.map((monthKey) => (
-                  <View key={monthKey}>
+                  <Animated.View layout={groupLayout} key={monthKey}>
                     {/* Month Section Header */}
                     <Animated.View
                       layout={_layoutAnimation}
@@ -187,17 +198,23 @@ const EventsPage = () => {
                     </Animated.View>
 
                     {/* Events List */}
-                    <View className="gap-3">
+                    <Animated.View layout={groupLayout} className="gap-3">
                       {(eventsByMonth?.[monthKey] ?? []).map((e) => (
-                        <EventCard key={e.id} event={e} />
+                        <EventCard key={e.id} event={e} expandVariant={variant} />
                       ))}
-                    </View>
-                  </View>
+                    </Animated.View>
+                  </Animated.View>
                 ))}
-              </View>
+              </Animated.View>
             )}
           </View>
+          <View className="h-24" />
         </ScrollView>
+        <PrototypeSwitcher
+          variants={EXPAND_VARIANTS}
+          current={variant}
+          onChange={(key) => router.setParams({ variant: key })}
+        />
       </SafeAreaView>
     </>
   );
