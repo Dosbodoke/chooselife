@@ -11,11 +11,15 @@ import {
 export interface PhotoSpec {
   aspect: [number, number];
   quality: number;
+  /** False keeps the whole frame; `aspect` then only shapes previews. */
+  crop?: boolean;
 }
 
 export const PHOTO_SPECS = {
   highlineCover: { aspect: [16, 9], quality: 0.7 },
   webbing: { aspect: [4, 3], quality: 0.8 },
+  // Resized and compressed again on the device before upload.
+  anchor: { aspect: [4, 3], quality: 0.9, crop: false },
 } satisfies Record<string, PhotoSpec>;
 
 export type PickPhotoResult =
@@ -29,7 +33,7 @@ export async function pickPhoto(spec: PhotoSpec): Promise<PickPhotoResult> {
   try {
     result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: true,
+      allowsEditing: spec.crop !== false,
       aspect: spec.aspect,
       quality: spec.quality,
       exif: false,

@@ -476,7 +476,11 @@
             "subtitle": "📅",
             "message": "Your rig has been planned for {date}. You can edit or confirm it later."
           },
-          "button": "See the Highline"
+          "button": "See the Highline",
+          "anchors": {
+            "title": "Anchor photos (optional)",
+            "description": "A photo of each anchor helps the next riggers. It's shown with this rig's date as a historical reference."
+          }
         },
         "dateForm": {
           "immediate": {
@@ -502,7 +506,8 @@
         "openHint": "Opens the photo full screen",
         "close": "Close photo",
         "label": "Photo of {{name}}",
-        "error": "Couldn't load the photo"
+        "error": "Couldn't load the photo",
+        "cover": "Cover"
       }
     },
     "profile": {
@@ -692,7 +697,8 @@
             "left": "Left loop",
             "right": "Right loop",
             "none": "No loops"
-          }
+          },
+          "anchors": "Anchors"
         }
       },
       "info": {
@@ -732,6 +738,55 @@
           "title": "Setup not found",
           "description": "Something unexpected happened and the setup was not found. Please try again later",
           "buttonCancel": "Cancel"
+        }
+      },
+      "anchors": {
+        "title": "Anchors",
+        "anchor": {
+          "a": "Anchor A",
+          "b": "Anchor B"
+        },
+        "source": "Rig of {{date}}",
+        "sourceBy": "Rig of {{date}} · {{user}}",
+        "suggestion": "Earlier photo · {{source}}",
+        "removed": "Removed from this rig",
+        "empty": "No photo yet",
+        "view": "View",
+        "disclaimer": "Historical photos from past rigs. They don't show the anchors' current state — always inspect them yourself.",
+        "plannedHint": "Anchor photos can be added once this line is rigged.",
+        "riggersOnly": "Only the riggers listed on this rig can add or change its anchor photos.",
+        "remove": {
+          "title": "Remove the {{anchor}} photo?",
+          "message": "It will be removed from this rig. Photos from other rigs stay.",
+          "cancel": "Cancel",
+          "confirm": "Remove"
+        },
+        "note": {
+          "placeholder": "Short note, e.g. 2 bolts + chain",
+          "save": "Save",
+          "cancel": "Cancel",
+          "add": "Add note",
+          "edit": "Edit note"
+        },
+        "a11y": {
+          "view": "View photo of {{anchor}}"
+        },
+        "errors": {
+          "unknown": "Something went wrong. Try again.",
+          "network": "No connection. Check your internet and try again.",
+          "unauthorized": "Sign in to change anchor photos.",
+          "anchor_photos_paused": "Photo uploads are paused right now. Existing photos stay visible.",
+          "anchor_photo_quota_exceeded": "You've reached today's upload limit. Try again tomorrow.",
+          "anchor_photo_not_a_rigger": "Only the riggers listed on this rig can change its anchor photos.",
+          "anchor_photo_event_planned": "Anchor photos can be added once this line is rigged.",
+          "anchor_photo_event_not_found": "This rig no longer exists.",
+          "anchor_photo_too_large": "This photo couldn't be made small enough. Try another one.",
+          "anchor_photo_note_too_long": "Keep the note under 280 characters.",
+          "anchor_photo_upload_expired": "The upload took too long. Try again.",
+          "anchor_photo_upload_incomplete": "The upload didn't finish. Try again.",
+          "anchor_photo_upload_not_found": "The upload didn't finish. Try again.",
+          "anchor_photo_not_found": "This photo was removed.",
+          "anchor_photo_invalid_anchor": "Something went wrong. Try again."
         }
       }
     },
