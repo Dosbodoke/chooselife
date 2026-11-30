@@ -2,9 +2,11 @@ import {
   Redirect,
   Stack,
   useGlobalSearchParams,
+  useIsFocused,
   useLocalSearchParams,
   usePathname,
 } from 'expo-router';
+import { SharedTransitionBoundary } from 'react-native-reanimated';
 
 import { isHighlineUuid, useHighlineIdBySlug } from '~/hooks/use-highline';
 
@@ -21,11 +23,25 @@ export default function HighlineLayout() {
   }
 
   return (
-    <Stack>
+    <Stack
+      screenLayout={({ children }) => (
+        <ScreenBoundary>{children}</ScreenBoundary>
+      )}
+    >
       <Stack.Screen
         name="index"
         options={{
           headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="photo"
+        // One viewer at a time, however fast the cover is tapped.
+        dangerouslySingular
+        options={{
+          headerShown: false,
+          presentation: 'transparentModal',
+          animation: 'fade',
         }}
       />
       <Stack.Screen
@@ -52,6 +68,20 @@ export default function HighlineLayout() {
         }}
       />
     </Stack>
+  );
+}
+
+/**
+ * Lets the cover photo move between this stack's screens and the viewer.
+ * Only the screen the user sees takes part in a transition.
+ */
+function ScreenBoundary({ children }: { children: React.ReactNode }) {
+  const isFocused = useIsFocused();
+
+  return (
+    <SharedTransitionBoundary isActive={isFocused}>
+      {children}
+    </SharedTransitionBoundary>
   );
 }
 

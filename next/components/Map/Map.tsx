@@ -11,6 +11,8 @@ import { MapContainer } from "react-leaflet";
 
 import { MapControls } from "./Controls";
 import { LocationPicker } from "./LocationPicker";
+import { DEFAULT_MAP_VIEW, getLastMapView } from "./map-view-store";
+import { MapViewMemory } from "./MapViewMemory";
 import { Markers } from "./Markers";
 import { Selected } from "./Selected";
 import { UserLocationMarker } from "./UserLocationMarker";
@@ -21,6 +23,7 @@ const MapComponent: React.FC<{
 }> = ({ isPickingLocation, focusedMarker }) => {
   const mapRef = useRef<Map | null>(null);
   const [highlineIds, setHighlineIds] = useState<string[]>([]);
+  const [initialView] = useState(() => getLastMapView() ?? DEFAULT_MAP_VIEW);
 
   return (
     <div
@@ -29,8 +32,8 @@ const MapComponent: React.FC<{
       style={{ height: "100dvh" }}
     >
       <MapContainer
-        center={[-15.7783994, -47.9308375]}
-        zoom={12}
+        center={initialView.center}
+        zoom={initialView.zoom}
         maxZoom={18}
         minZoom={2}
         zoomControl={false}
@@ -49,6 +52,7 @@ const MapComponent: React.FC<{
         )}
         <UserLocationMarker focusedMarker={focusedMarker} />
         <MapControls />
+        <MapViewMemory />
       </MapContainer>
       <Selected highlineIds={highlineIds} focusedMarker={focusedMarker} />
     </div>
