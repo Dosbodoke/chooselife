@@ -340,6 +340,11 @@
             "eyebrow": "Guia",
             "title": "Aprenda",
             "description": "O guia de highline para iniciantes, passo a passo"
+          },
+          "knots": {
+            "title": "Oito reconstituído",
+            "description": "Alpine braid · Prévia da animação",
+            "eyebrow": "3D · Prévia"
           }
         },
         "sections": {
@@ -1058,5 +1063,40 @@
       "description": "Uma versão nova e melhor do ChooseLife está disponível. Atualize para manter sua experiência segura e fluida.",
       "updateNow": "Atualizar Agora"
     }
+  },
+  "knots": {
+    "title": "Oito reconstituído",
+    "step": "Etapa {{current}} de {{total}}",
+    "error": "Não foi possível carregar o vídeo. Tente novamente.",
+    "retry": "Tentar novamente",
+    "play": "Reproduzir etapa",
+    "pause": "Pausar",
+    "speed": "Alterar velocidade",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "chapters": {
+      "loop": {
+        "title": "Forme a primeira alça",
+        "body": "Acompanhe a ponta escura formando a primeira alça. A parte fixa da corda entra pela esquerda."
+      },
+      "thread": {
+        "title": "Complete o oito inicial",
+        "body": "Observe a ponta contornar a parte fixa e passar pela primeira abertura."
+      },
+      "attachment": {
+        "title": "Passe pelos pontos de encordamento",
+        "body": "A ponta passa pelos dois pontos esquemáticos antes de retornar ao nó."
+      },
+      "retrace": {
+        "title": "Reconstitua o nó",
+        "body": "Siga o trajeto original no sentido inverso. Mantenha a corda de retorno ao lado da primeira em cada volta."
+      },
+      "inspect": {
+        "title": "Inspecione as cordas paralelas",
+        "body": "Acompanhe as duas cordas ao redor de todo o oito. A ponta sai ao lado da parte fixa. Esta vista aberta permite inspecionar o trajeto."
+      }
+    },
+    "close": "Fechar",
+    "tapHint": "Toque para ver a etapa"
   }
 }
