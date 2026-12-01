@@ -14,6 +14,11 @@ ALTER TABLE "public"."rig_setup"
 
 CREATE INDEX idx_rig_setup_highline_id ON public.rig_setup USING btree (highline_id);
 
+CREATE TRIGGER protect_rig_setup_membership
+  BEFORE INSERT OR UPDATE ON public.rig_setup
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_rig_setup_membership();
+
 CREATE POLICY "Anyone can read rig_setup" ON "public"."rig_setup"
   FOR SELECT
   TO "anon", "authenticated"

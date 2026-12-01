@@ -6,6 +6,7 @@ import type { Highline } from '~/hooks/use-highline';
 
 import { Text } from '~/components/ui/text';
 
+import { AnchorsEntry } from './anchor-photos/anchors-entry';
 import { HighlineHistory } from './history';
 import { LocationWeatherCard } from './location-weather-card';
 import { WhatsAppGroupLink } from './whatsapp-group-link';
@@ -50,6 +51,8 @@ export const HighlineDetails: React.FC<{ highline: Highline }> = ({
       name={highline.name}
       status={(highline.status as RigStatuses | null) ?? null}
     />
+
+    <AnchorsEntry highlineID={highline.id} />
 
     <HighlineHistory highline={highline} />
   </View>

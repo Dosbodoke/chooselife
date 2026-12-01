@@ -41,7 +41,7 @@ export const useRigSetupById = ({
   return useQuery({
     queryKey: rigSetupKeyFactory.single({ rigSetupID, highlineID }),
     queryFn: () =>
-      rigSetupID ? fetchRigSetupById(supabase, rigSetupID) : null,
+      rigSetupID ? fetchRigSetupById(supabase, highlineID, rigSetupID) : null,
     enabled: !!rigSetupID,
   });
 };

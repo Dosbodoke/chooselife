@@ -201,6 +201,100 @@ undo command. The admin workspace reads the audit through
 table directly. These authenticated RPCs use `SECURITY DEFINER` intentionally
 and check association-admin permissions before returning data or making changes.
 
+## Anchor Reference Photos
+
+Listed riggers of a rigged or unrigged event can attach one photo per anchor
+(A and B) from the app. They are historical references, never proof that an
+anchor is safe today. Planned events take no photos.
+
+- `public.rig_setup_anchor_photo` holds one slot per event and anchor. A slot
+  with no `object_id` means the riggers removed the photo from that event, so
+  it no longer falls back to an older one there; other events keep theirs.
+- `private.anchor_photo_objects` is the ledger of every uploaded R2 object
+  pair. Its rows are never deleted, and cascades from deleted events or
+  highlines only mark them `garbage`, so nothing is orphaned silently.
+- Objects live under `anchor-photos/` in the shared R2 bucket: a full image
+  (2048 px long edge, at most 500 KB) and a preview (512 px, at most 50 KB),
+  both made on the phone. The generic `/api/storage` routes cannot touch that
+  prefix.
+- The web server publishes and removes photos (`/api/anchor-photos/*`). It
+  signs each upload for its exact size and type, checks the stored objects
+  are JPEGs within the limits, and only then calls the service-role
+  functions, which check that the caller is a listed rigger. Clients can only
+  read the metadata, and can no longer change an event's `riggers` or
+  `highline_id`; dates and rig status stay editable by anyone signed in.
+
+### Enabling uploads
+
+Uploads stay paused until an operator sets a storage cap from a fresh
+measurement of the whole Cloudflare account's R2 storage (every bucket,
+including staging), taken from the R2 overview in the Cloudflare dashboard.
+In the SQL editor, as `postgres`:
+
+```sql
+-- measured account-wide R2 storage in bytes; 20 uploads per account per day
+select public.configure_anchor_photo_capacity(3200000000, 20);
+```
+
+The cap is `min(2 GB, 10 GB free allowance - 2 GB reserve - measured usage)`
+plus what the feature already stores, in decimal bytes. A result of 0 keeps
+uploads paused. Reservations count against the cap until they are committed
+or swept. Re-measure monthly, and before raising anything. Viewing never
+depends on the cap.
+
+To pause uploads at any time:
+
+```sql
+update public.app_config
+set value = jsonb_set(value, '{capacity_bytes}', '0')
+where key = 'anchor_photos';
+```
+
+Cloudflare spending controls do not cover R2, and alerts do not stop usage,
+so the cap only bounds what this feature stores; public reads are not capped.
+
+### Cleanup
+
+Replaced, removed, abandoned and cascaded objects are deleted right after a
+replacement or removal, and by a daily sweep (`next/vercel.json` calls
+`/api/anchor-photos/cleanup`). Set `CRON_SECRET` in the web app's environment;
+without it the sweep stays off. To run it by hand:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://chooselife.club/api/anchor-photos/cleanup
+```
+
+### Taking a photo down
+
+There is no report queue or moderator role. To take a photo down, find it
+and empty its slot as `postgres`; the sweep then deletes its objects:
+
+```sql
+select p.id, p.setup_id, p.anchor, p.object_id, p.note, h.slug
+from public.rig_setup_anchor_photo p
+join public.highline h on h.id = p.highline_id
+where h.slug = '<highline-slug>' and p.object_id is not null;
+
+update public.rig_setup_anchor_photo
+set object_id = null, note = null, updated_at = now()
+where id = <slot id>;
+```
+
+Run the sweep by hand for an urgent takedown, then purge
+`https://cdn.chooselife.club/anchor-photos/<object_id>.jpg` and
+`.preview.jpg` from the Cloudflare cache.
+
+### Monitoring
+
+```sql
+select state, count(*), sum(full_bytes + preview_bytes) as bytes
+from private.anchor_photo_objects
+group by state;
+```
+
+Rows that stay `garbage` with a growing `cleanup_attempts` mean R2 deletions
+are failing.
+
 ## Cron Jobs
 
 The old `daily-renewal-check` job is removed by the retained billing
