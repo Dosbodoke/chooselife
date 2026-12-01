@@ -661,6 +661,7 @@ export type Database = {
           anchor_b: unknown
           cover_image: string | null
           created_at: string
+          created_by: string | null
           description: string | null
           height: number
           id: string
@@ -675,6 +676,7 @@ export type Database = {
           anchor_b?: unknown
           cover_image?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           height: number
           id?: string
@@ -689,6 +691,7 @@ export type Database = {
           anchor_b?: unknown
           cover_image?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           height?: number
           id?: string
@@ -699,6 +702,13 @@ export type Database = {
           whatsapp_group_url?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "highline_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "highline_sector_id_fkey"
             columns: ["sector_id"]
