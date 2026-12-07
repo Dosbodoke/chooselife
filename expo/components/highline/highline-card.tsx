@@ -5,7 +5,7 @@ import {
   MoveHorizontalIcon,
   MoveVerticalIcon,
 } from 'lucide-react-native';
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Platform,
@@ -21,6 +21,7 @@ import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import type { Highline, ToggleFavoriteVariables } from '~/hooks/use-highline';
 import { cn } from '~/lib/utils';
 
+import { formatDistanceFromUser } from '../map/utils';
 import { FavoriteHighline } from './favorite-button';
 import { HighlineImage } from './highline-image';
 
@@ -216,37 +217,6 @@ const DOT_STYLES: Record<
 const pressableStyle = ({ pressed }: PressableStateCallbackType) =>
   pressed ? styles.pressed : undefined;
 
-const numberFormatterCache = new Map<string, Intl.NumberFormat>();
-
-function getNumberFormatter(locale: string, fractionDigits: number) {
-  const key = `${locale}:${fractionDigits}`;
-  let formatter = numberFormatterCache.get(key);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
-    });
-    numberFormatterCache.set(key, formatter);
-  }
-  return formatter;
-}
-
-export const formatDistanceFromUser = (
-  distanceFromUserMeters: number,
-  locale: string,
-) => {
-  if (distanceFromUserMeters < 1000) {
-    return `${getNumberFormatter(locale, 0).format(distanceFromUserMeters)}m`;
-  }
-
-  const distanceInKilometers = distanceFromUserMeters / 1000;
-  const fractionDigits = distanceInKilometers >= 10 ? 0 : 1;
-
-  return `${getNumberFormatter(locale, fractionDigits).format(
-    distanceInKilometers,
-  )}km`;
-};
-
 const TranslatedStatusChip: React.FC<{ status: RigStatuses }> = ({
   status,
 }) => {
@@ -260,6 +230,23 @@ const TranslatedStatusChip: React.FC<{ status: RigStatuses }> = ({
       </Text>
     </View>
   );
+};
+
+const CardStatusBadge: React.FC<{
+  showStatus: boolean;
+  status: RigStatuses;
+  statusLabel?: string;
+}> = ({ showStatus, status, statusLabel }) => {
+  if (!showStatus) return <View />;
+  if (statusLabel !== undefined) {
+    return (
+      <View style={styles.statusChip}>
+        <View style={DOT_STYLES[status]} />
+        <Text style={styles.statusText}>{statusLabel}</Text>
+      </View>
+    );
+  }
+  return <TranslatedStatusChip status={status} />;
 };
 
 const TranslatedDistancePill: React.FC<{
@@ -276,6 +263,69 @@ const TranslatedDistancePill: React.FC<{
   return (
     <View style={styles.distancePill}>
       <Text style={styles.statText}>{formattedDistance}</Text>
+    </View>
+  );
+};
+
+const CardDistanceBadge: React.FC<{
+  distanceLabel?: string | null;
+  distanceFromUserMeters?: number | null;
+}> = ({ distanceLabel, distanceFromUserMeters }) => {
+  if (distanceLabel !== undefined) {
+    if (!distanceLabel) return null;
+    return (
+      <View style={styles.distancePill}>
+        <Text style={styles.statText}>{distanceLabel}</Text>
+      </View>
+    );
+  }
+  if (typeof distanceFromUserMeters !== 'number') return null;
+  return (
+    <TranslatedDistancePill distanceFromUserMeters={distanceFromUserMeters} />
+  );
+};
+
+const CardFrame: React.FC<{
+  animateMount: boolean;
+  className?: string;
+  isFocused?: boolean;
+  children: React.ReactNode;
+}> = ({ animateMount, className, isFocused, children }) => {
+  if (animateMount) {
+    return (
+      <Animated.View
+        className={cn(
+          'h-48 w-full overflow-hidden rounded-2xl bg-muted relative mb-3',
+          isFocused && 'border-2 border-white',
+          className,
+        )}
+        style={CARD_CORNER_STYLE}
+        entering={FadeInRight}
+        exiting={FadeOutLeft}
+      >
+        {children}
+      </Animated.View>
+    );
+  }
+
+  if (className) {
+    return (
+      <View
+        className={cn(
+          'h-48 w-full overflow-hidden rounded-2xl bg-muted relative mb-3',
+          isFocused && 'border-2 border-white',
+          className,
+        )}
+        style={CARD_CORNER_STYLE}
+      >
+        {children}
+      </View>
+    );
+  }
+
+  return (
+    <View style={isFocused ? CARD_BASE_FOCUSED_STYLE : CARD_BASE_STYLE}>
+      {children}
     </View>
   );
 };
@@ -297,7 +347,9 @@ export const HighlineCard: React.FC<HighlineCardProps> = React.memo(
     isFavoritePending,
   }) => {
     const itemRef = useRef(item);
-    itemRef.current = item;
+    useLayoutEffect(() => {
+      itemRef.current = item;
+    }, [item]);
 
     const handleOpenById = useCallback(() => {
       onOpenId?.(itemRef.current.id);
@@ -313,8 +365,12 @@ export const HighlineCard: React.FC<HighlineCardProps> = React.memo(
 
     const status = item.status as RigStatuses;
 
-    const inner = (
-      <>
+    const content = (
+      <CardFrame
+        animateMount={animateMount}
+        className={className}
+        isFocused={isFocused}
+      >
         {animateMount ? (
           <View style={StyleSheet.absoluteFill}>
             <HighlineImage
@@ -335,18 +391,11 @@ export const HighlineCard: React.FC<HighlineCardProps> = React.memo(
 
         <View style={styles.content}>
           <View style={styles.topRow}>
-            {showStatus ? (
-              statusLabel !== undefined ? (
-                <View style={styles.statusChip}>
-                  <View style={DOT_STYLES[status]} />
-                  <Text style={styles.statusText}>{statusLabel}</Text>
-                </View>
-              ) : (
-                <TranslatedStatusChip status={status} />
-              )
-            ) : (
-              <View />
-            )}
+            <CardStatusBadge
+              showStatus={showStatus}
+              status={status}
+              statusLabel={statusLabel}
+            />
 
             {onToggleFavorite ? (
               <Pressable
@@ -375,51 +424,14 @@ export const HighlineCard: React.FC<HighlineCardProps> = React.memo(
                 {LENGTH_ICON}
                 <Text style={styles.statText}>{item.length}m</Text>
               </View>
-              {distanceLabel !== undefined ? (
-                distanceLabel ? (
-                  <View style={styles.distancePill}>
-                    <Text style={styles.statText}>{distanceLabel}</Text>
-                  </View>
-                ) : null
-              ) : typeof distanceFromUserMeters === 'number' ? (
-                <TranslatedDistancePill
-                  distanceFromUserMeters={distanceFromUserMeters}
-                />
-              ) : null}
+              <CardDistanceBadge
+                distanceLabel={distanceLabel}
+                distanceFromUserMeters={distanceFromUserMeters}
+              />
             </View>
           </View>
         </View>
-      </>
-    );
-
-    const content = animateMount ? (
-      <Animated.View
-        className={cn(
-          'h-48 w-full overflow-hidden rounded-2xl bg-muted relative mb-3',
-          isFocused && 'border-2 border-white',
-          className,
-        )}
-        style={CARD_CORNER_STYLE}
-        entering={FadeInRight}
-        exiting={FadeOutLeft}
-      >
-        {inner}
-      </Animated.View>
-    ) : className ? (
-      <View
-        className={cn(
-          'h-48 w-full overflow-hidden rounded-2xl bg-muted relative mb-3',
-          isFocused && 'border-2 border-white',
-          className,
-        )}
-        style={CARD_CORNER_STYLE}
-      >
-        {inner}
-      </View>
-    ) : (
-      <View style={isFocused ? CARD_BASE_FOCUSED_STYLE : CARD_BASE_STYLE}>
-        {inner}
-      </View>
+      </CardFrame>
     );
 
     const pressHandler = onPress ?? (onOpenId ? handleOpenById : undefined);

@@ -1,7 +1,7 @@
 import MapboxGL from '@rnmapbox/maps';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMapStore } from '~/store/map-store';
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { isClusterFeature, type Supercluster } from 'react-native-clusterer';
 import Animated, {
@@ -352,9 +352,11 @@ const useMarkerInteractions = ({
 }: MarkerInteractionParams) => {
   const queryClient = useQueryClient();
   const clustersRef = useRef(clusters);
-  clustersRef.current = clusters;
   const cameraZoomRef = useRef(cameraZoom);
-  cameraZoomRef.current = cameraZoom;
+  useLayoutEffect(() => {
+    clustersRef.current = clusters;
+    cameraZoomRef.current = cameraZoom;
+  }, [cameraZoom, clusters]);
 
   const handleClusterPress = useCallback(
     (cluster_id: number): void => {

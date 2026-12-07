@@ -69,7 +69,9 @@ export const MapCardList = ({
   const { mutateAsync: toggleFavorite, isPending: isTogglePending } =
     useToggleFavoriteMutation();
   const isTogglePendingRef = React.useRef(isTogglePending);
-  isTogglePendingRef.current = isTogglePending;
+  React.useLayoutEffect(() => {
+    isTogglePendingRef.current = isTogglePending;
+  }, [isTogglePending]);
   const handleToggleFavorite = React.useCallback(
     (variables: ToggleFavoriteVariables) => {
       if (isTogglePendingRef.current) return;

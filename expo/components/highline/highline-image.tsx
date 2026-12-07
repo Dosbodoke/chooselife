@@ -35,9 +35,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#f4f4f5',
     position: 'relative',
   },
-  clipped: {
-    overflow: 'hidden',
-  },
   clippedContainer: {
     width: '100%',
     height: '100%',
@@ -69,6 +66,122 @@ function getCoverSource(coverImageId: string, thumbnail = false): ImageSource {
   return cached;
 }
 
+const FallbackHighlineImage: React.FC<{
+  isListCard: boolean;
+  className?: string;
+}> = ({ isListCard, className }) => {
+  if (isListCard) {
+    return (
+      <Image
+        source={ChooselifeBlackImage}
+        alt="Chooselife"
+        contentFit="contain"
+        style={StyleSheet.absoluteFill}
+      />
+    );
+  }
+
+  return (
+    <View
+      className={
+        className
+          ? cn('bg-muted items-center justify-center w-full h-full', className)
+          : undefined
+      }
+      style={className ? undefined : styles.fallbackContainer}
+    >
+      <Image
+        source={ChooselifeBlackImage}
+        alt="Chooselife"
+        contentFit="contain"
+        style={FULL_SIZE_STYLE}
+      />
+    </View>
+  );
+};
+
+const StandardHighlineImage: React.FC<{
+  source: ImageSource;
+  coverImageId: string;
+  className?: string;
+  dotSize: 'default' | 'small';
+  sharedTransitionTag?: string;
+  showLoadingIndicator: boolean;
+  transition: number;
+  onError: () => void;
+}> = ({
+  source,
+  coverImageId,
+  className,
+  dotSize,
+  sharedTransitionTag,
+  showLoadingIndicator,
+  transition,
+  onError,
+}) => {
+  const [loadedImageId, setLoadedImageId] = useState<string | null>(null);
+  const isShared = Boolean(sharedTransitionTag);
+  const loaded = loadedImageId === coverImageId;
+
+  const handleLoad = useCallback(
+    (e: ImageLoadEventData) => {
+      rememberAspectRatio(coverImageId, e.source);
+      if (showLoadingIndicator) {
+        setLoadedImageId(coverImageId);
+      }
+    },
+    [coverImageId, showLoadingIndicator],
+  );
+
+  const imageProps = {
+    source,
+    recyclingKey: isShared ? undefined : coverImageId,
+    cachePolicy: 'memory-disk',
+    contentFit: 'cover',
+    // Shared transitions resize this view every frame. Keep the decoded
+    // bitmap instead of synchronously downscaling it for each new size.
+    allowDownscaling: !isShared,
+    enforceEarlyResizing: !isShared,
+    alt: 'Image of the Highline',
+    onLoad: showLoadingIndicator || isShared ? handleLoad : undefined,
+    onError,
+    style: FULL_SIZE_STYLE,
+    transition,
+  } satisfies ImageProps;
+
+  return (
+    <View
+      className={
+        className
+          ? cn('bg-muted relative', !isShared && 'overflow-hidden', className)
+          : undefined
+      }
+      style={
+        className
+          ? undefined
+          : isShared
+            ? styles.container
+            : styles.clippedContainer
+      }
+    >
+      {showLoadingIndicator && !loaded && (
+        <View className="absolute inset-0 items-center justify-center">
+          <LoadingDots dotSize={dotSize} />
+        </View>
+      )}
+      {sharedTransitionTag ? (
+        <AnimatedImage
+          {...imageProps}
+          sharedTransitionTag={sharedTransitionTag}
+          sharedTransitionStyle={coverPhotoTransition}
+        />
+      ) : (
+        <Image {...imageProps} />
+      )}
+    </View>
+  );
+};
+
 export const HighlineImage: React.FC<{
   coverImageId: string | null;
   className?: string;
@@ -92,27 +205,13 @@ export const HighlineImage: React.FC<{
     showLoadingIndicator = true,
     transition = 200,
   }) => {
-    const [loadedImageId, setLoadedImageId] = useState<string | null>(null);
     const [failedImageId, setFailedImageId] = useState<string | null>(null);
 
-    const isShared = Boolean(sharedTransitionTag);
-    const isListCard = !isShared && !showLoadingIndicator && !className;
+    const isListCard = !sharedTransitionTag && !showLoadingIndicator && !className;
     const hasError = coverImageId !== null && failedImageId === coverImageId;
-    const loaded = coverImageId !== null && loadedImageId === coverImageId;
     const source = coverImageId
       ? getCoverSource(coverImageId, isListCard)
       : null;
-
-    const handleLoad = useCallback(
-      (e: ImageLoadEventData) => {
-        if (!coverImageId) return;
-        rememberAspectRatio(coverImageId, e.source);
-        if (showLoadingIndicator) {
-          setLoadedImageId(coverImageId);
-        }
-      },
-      [coverImageId, showLoadingIndicator],
-    );
 
     const handleError = useCallback(() => {
       if (coverImageId) {
@@ -121,40 +220,10 @@ export const HighlineImage: React.FC<{
     }, [coverImageId]);
 
     if (!source || hasError) {
-      if (isListCard) {
-        return (
-          <Image
-            source={ChooselifeBlackImage}
-            alt="Chooselife"
-            contentFit="contain"
-            style={StyleSheet.absoluteFill}
-          />
-        );
-      }
-
       return (
-        <View
-          className={
-            className
-              ? cn(
-                  'bg-muted items-center justify-center w-full h-full',
-                  className,
-                )
-              : undefined
-          }
-          style={className ? undefined : styles.fallbackContainer}
-        >
-          <Image
-            source={ChooselifeBlackImage}
-            alt="Chooselife"
-            contentFit="contain"
-            style={FULL_SIZE_STYLE}
-          />
-        </View>
+        <FallbackHighlineImage isListCard={isListCard} className={className} />
       );
     }
-
-    const needsLoadCallback = showLoadingIndicator || isShared;
 
     // Fast path for recycled list cards:
     // - Render `<Image>` directly with absolute fill (parent card already clips
@@ -181,59 +250,17 @@ export const HighlineImage: React.FC<{
       );
     }
 
-    const imageProps = {
-      source,
-      recyclingKey: isShared ? undefined : coverImageId ?? undefined,
-      cachePolicy: 'memory-disk',
-      contentFit: 'cover',
-      // Shared transitions resize this view every frame. Keep the decoded
-      // bitmap instead of synchronously downscaling it for each new size.
-      allowDownscaling: !isShared,
-      enforceEarlyResizing: !isShared,
-      alt: 'Image of the Highline',
-      onLoad: needsLoadCallback ? handleLoad : undefined,
-      onError: handleError,
-      style: FULL_SIZE_STYLE,
-      transition,
-    } satisfies ImageProps;
-
     return (
-      <View
-        className={
-          className
-            ? cn(
-                'bg-muted relative',
-                // A shared photo takes its clip from the nearest clipping ancestor,
-                // so leave that to the screen showing it.
-                !isShared && 'overflow-hidden',
-                className,
-              )
-            : undefined
-        }
-        style={
-          className
-            ? undefined
-            : isShared
-              ? styles.container
-              : styles.clippedContainer
-        }
-      >
-        {showLoadingIndicator && !loaded && (
-          <View className="absolute inset-0 items-center justify-center">
-            <LoadingDots dotSize={dotSize} />
-          </View>
-        )}
-        {/* Only a shared photo needs an animated component. */}
-        {sharedTransitionTag ? (
-          <AnimatedImage
-            {...imageProps}
-            sharedTransitionTag={sharedTransitionTag}
-            sharedTransitionStyle={coverPhotoTransition}
-          />
-        ) : (
-          <Image {...imageProps} />
-        )}
-      </View>
+      <StandardHighlineImage
+        source={source}
+        coverImageId={coverImageId!}
+        className={className}
+        dotSize={dotSize}
+        sharedTransitionTag={sharedTransitionTag}
+        showLoadingIndicator={showLoadingIndicator}
+        transition={transition}
+        onError={handleError}
+      />
     );
   },
 );

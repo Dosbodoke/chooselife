@@ -7,7 +7,13 @@ import { useMapStore } from '~/store/map-store';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import type { Position } from 'geojson';
-import React, { useCallback, useDeferredValue, useMemo, useRef } from 'react';
+import React, {
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,14 +28,12 @@ import {
 
 import { useFloatingTabBarHeight } from '~/components/floating-tab-bar';
 
-import {
-  formatDistanceFromUser,
-  HighlineCard,
-} from '../highline/highline-card';
+import { HighlineCard } from '../highline/highline-card';
 import ExploreHeader from './explore-header';
 import { MapToggle } from './map-toggle';
 import {
   approximateDistanceScore,
+  formatDistanceFromUser,
   getHighlineBrowseCoordinate,
   haversineDistance,
 } from './utils';
@@ -110,7 +114,9 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
     const { mutateAsync: toggleFavorite, isPending: isToggleFavoritePending } =
       useToggleFavoriteMutation();
     const isTogglePendingRef = useRef(isToggleFavoritePending);
-    isTogglePendingRef.current = isToggleFavoritePending;
+    useLayoutEffect(() => {
+      isTogglePendingRef.current = isToggleFavoritePending;
+    }, [isToggleFavoritePending]);
 
     const handleToggleFavorite = useCallback(
       (variables: ToggleFavoriteVariables) => {
