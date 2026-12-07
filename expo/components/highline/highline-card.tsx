@@ -434,11 +434,17 @@ export const HighlineCard: React.FC<HighlineCardProps> = React.memo(
       </CardFrame>
     );
 
-    const pressHandler = onPress ?? (onOpenId ? handleOpenById : undefined);
-
-    if (pressHandler) {
+    if (onPress) {
       return (
-        <Pressable onPress={pressHandler} style={pressableStyle}>
+        <Pressable onPress={onPress} style={pressableStyle}>
+          {content}
+        </Pressable>
+      );
+    }
+
+    if (onOpenId) {
+      return (
+        <Pressable onPress={handleOpenById} style={pressableStyle}>
           {content}
         </Pressable>
       );
