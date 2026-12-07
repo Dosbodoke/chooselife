@@ -1,20 +1,31 @@
+import { RigStatuses } from '@chooselife/ui';
 import BottomSheet, {
   useBottomSheetScrollableCreator,
 } from '@gorhom/bottom-sheet';
 import { LegendList } from '@legendapp/list/react-native';
 import { useMapStore } from '~/store/map-store';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import type { Position } from 'geojson';
-import React, { useCallback, useDeferredValue } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
-import { useHighline, type Highline } from '~/hooks/use-highline';
+import {
+  useHighline,
+  useToggleFavoriteMutation,
+  type Highline,
+  type ToggleFavoriteVariables,
+} from '~/hooks/use-highline';
 
 import { useFloatingTabBarHeight } from '~/components/floating-tab-bar';
 
-import { HighlineCard } from '../highline/highline-card';
+import {
+  formatDistanceFromUser,
+  HighlineCard,
+} from '../highline/highline-card';
 import ExploreHeader from './explore-header';
 import { MapToggle } from './map-toggle';
 import {
@@ -39,219 +50,300 @@ const SHEET_RADIUS = 24;
 // is memoized, so re-created prop objects would throw both away on each render.
 const listingItemStyle = { height: LISTING_ITEM_HEIGHT } as const;
 
+// Keep shadow on the leaf background surface (no children, no overflow:hidden)
+// rather than on BottomSheet's clipping body so Core Animation never allocates
+// an offscreen render pass across the full sheet on every drag/spring frame.
+const SHEET_BACKGROUND_STYLE = {
+  borderTopLeftRadius: SHEET_RADIUS,
+  borderTopRightRadius: SHEET_RADIUS,
+  boxShadow: '1px 1px 4px rgba(0, 0, 0, 0.3)',
+} as const;
+
 type NearbyHighlineItem = {
   highline: Highline;
-  distanceFromUserMeters: number | null;
+  distanceLabel: string | null;
+  statusLabel: string;
 };
 
 const keyExtractor = (item: NearbyHighlineItem) => item.highline.id;
 
 const getListingItemSize = () => LISTING_ITEM_HEIGHT;
 
-const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> = ({
-  onHighlineOpen,
-}) => {
-  const { height: windowHeight } = useWindowDimensions();
-  const { top } = useSafeAreaInsets();
-  // The tab bar floats over the bottom of the sheet, so the collapsed sheet,
-  // the end of the list and the "Map" toggle all sit above it.
-  const tabBarHeight = useFloatingTabBarHeight();
-  const bottomSheetHandlerHeight = useMapStore(
-    (state) => state.bottomSheetHandlerHeight,
-  );
-  const searchQuery = useMapStore((state) => state.searchQuery);
-  const activeCategory = useMapStore((state) => state.activeCategory);
-  const userLocation = useMapStore((state) => state.userLocation);
+const itemsAreEqual = (prev: NearbyHighlineItem, next: NearbyHighlineItem) =>
+  prev.highline === next.highline &&
+  prev.distanceLabel === next.distanceLabel &&
+  prev.statusLabel === next.statusLabel;
 
-  // The user's own position wins whenever we have it, and only then does the
-  // map centre matter. Selecting the resolved origin under `useShallow` means
-  // that once we have a fix, panning the map stops re-rendering this sheet and
-  // re-sorting every highline behind it.
-  const sortOrigin = useMapStore(
-    useShallow(
-      (state): Position =>
-        state.userLocation
-          ? [state.userLocation.longitude, state.userLocation.latitude]
-          : state.camera.center,
-    ),
-  );
+const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
+  React.memo(({ onHighlineOpen }) => {
+    const router = useRouter();
+    const { i18n, t } = useTranslation();
+    const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+    const { top } = useSafeAreaInsets();
+    // The tab bar floats over the bottom of the sheet, so the collapsed sheet,
+    // the end of the list and the "Map" toggle all sit above it.
+    const tabBarHeight = useFloatingTabBarHeight();
+    const bottomSheetHandlerHeight = useMapStore(
+      (state) => state.bottomSheetHandlerHeight,
+    );
+    const searchQuery = useMapStore((state) => state.searchQuery);
+    const activeCategory = useMapStore((state) => state.activeCategory);
+    const userLocation = useMapStore((state) => state.userLocation);
 
-  const bottomSheetRef = React.useRef<BottomSheet>(null);
-  const BottomSheetScrollView = useBottomSheetScrollableCreator();
-  const deferredSortOrigin = useDeferredValue(sortOrigin);
-
-  const { highlines } = useHighline({
-    searchTerm: searchQuery,
-    category: activeCategory,
-  });
-
-  const highlinesWithBrowseCoordinate = React.useMemo(() => {
-    return highlines.map((highline) => ({
-      highline,
-      browseCoordinate: getHighlineBrowseCoordinate({
-        anchorALat: highline.anchor_a_lat,
-        anchorALong: highline.anchor_a_long,
-        anchorBLat: highline.anchor_b_lat,
-        anchorBLong: highline.anchor_b_long,
-      }),
-    }));
-  }, [highlines]);
-
-  const nearbyHighlines = React.useMemo<NearbyHighlineItem[]>(() => {
-    const [originLongitude, originLatitude] = deferredSortOrigin;
-
-    if (!Number.isFinite(originLongitude) || !Number.isFinite(originLatitude)) {
-      return highlines.map((highline) => ({
-        highline,
-        distanceFromUserMeters: null,
-      }));
-    }
-
-    const scoredHighlines = highlinesWithBrowseCoordinate.map(
-      ({ highline, browseCoordinate }, index) => ({
-        highline,
-        index,
-        distanceFromUserMeters:
-          userLocation && browseCoordinate
-            ? haversineDistance(
-                userLocation.latitude,
-                userLocation.longitude,
-                browseCoordinate[1],
-                browseCoordinate[0],
-              )
-            : null,
-        distanceScore: browseCoordinate
-          ? approximateDistanceScore(
-              originLatitude,
-              originLongitude,
-              browseCoordinate[1],
-              browseCoordinate[0],
-            )
-          : Number.POSITIVE_INFINITY,
-      }),
+    // The user's own position wins whenever we have it, and only then does the
+    // map centre matter. Selecting the resolved origin under `useShallow` means
+    // that once we have a fix, panning the map stops re-rendering this sheet and
+    // re-sorting every highline behind it.
+    const sortOrigin = useMapStore(
+      useShallow(
+        (state): Position =>
+          state.userLocation
+            ? [state.userLocation.longitude, state.userLocation.latitude]
+            : state.camera.center,
+      ),
     );
 
-    scoredHighlines.sort((left, right) => {
-      if (left.distanceScore === right.distanceScore) {
-        return left.index - right.index;
-      }
+    const bottomSheetRef = useRef<BottomSheet>(null);
+    const BottomSheetScrollView = useBottomSheetScrollableCreator();
+    const deferredSortOrigin = useDeferredValue(sortOrigin);
 
-      return left.distanceScore - right.distanceScore;
+    const { mutateAsync: toggleFavorite, isPending: isToggleFavoritePending } =
+      useToggleFavoriteMutation();
+    const isTogglePendingRef = useRef(isToggleFavoritePending);
+    isTogglePendingRef.current = isToggleFavoritePending;
+
+    const handleToggleFavorite = useCallback(
+      (variables: ToggleFavoriteVariables) => {
+        if (isTogglePendingRef.current) return;
+        toggleFavorite(variables).catch((e) => {
+          console.error('Failed to toggle favorite status:', e);
+        });
+      },
+      [toggleFavorite],
+    );
+
+    const handleOpenHighline = useCallback(
+      (id: string) => {
+        onHighlineOpen?.();
+        router.push(`/highline/${id}`);
+      },
+      [onHighlineOpen, router],
+    );
+
+    const { highlines } = useHighline({
+      searchTerm: searchQuery,
+      category: activeCategory,
     });
 
-    return scoredHighlines.map(({ highline, distanceFromUserMeters }) => ({
-      highline,
-      distanceFromUserMeters,
-    }));
-  }, [
-    deferredSortOrigin,
-    highlines,
-    highlinesWithBrowseCoordinate,
-    userLocation,
-  ]);
+    const locale = i18n.resolvedLanguage ?? i18n.language;
 
-  const snapPoints = React.useMemo(() => {
-    return [
-      bottomSheetHandlerHeight
-        ? bottomSheetHandlerHeight + tabBarHeight
-        : '35%',
-      '100%',
-    ];
-  }, [bottomSheetHandlerHeight, tabBarHeight]);
+    const statusLabels = useMemo<Record<RigStatuses, string>>(
+      () => ({
+        planned: t('components.map.explore-header.categories.planned'),
+        rigged: t('components.map.explore-header.categories.rigged'),
+        unrigged: t('components.map.explore-header.categories.unrigged'),
+      }),
+      [t],
+    );
 
-  // gorhom sizes BottomSheetContent through a Reanimated animated style, so its
-  // height never reaches Yoga during layout: `flex: 1` inside it resolves against
-  // an auto-height parent and the scrollable grows to fit its own content. That
-  // makes LegendList measure the whole content as its viewport, so it believes
-  // every row is on screen and there is nothing left to scroll to. The sheet
-  // container is inset by `top` and the handle sits above the content, so this is
-  // the height the content area actually gets.
-  const listHeight = Math.max(windowHeight - top - bottomSheetHandlerHeight, 1);
-  const listStyle = React.useMemo(() => ({ height: listHeight }), [listHeight]);
-  const listContentContainerStyle = React.useMemo(
-    () => ({
-      paddingHorizontal: 16,
-      paddingBottom: LISTINGS_BOTTOM_PADDING + tabBarHeight,
-    }),
-    [tabBarHeight],
-  );
+    const highlinesWithBrowseCoordinate = useMemo(() => {
+      return highlines.map((highline) => ({
+        highline,
+        browseCoordinate: getHighlineBrowseCoordinate({
+          anchorALat: highline.anchor_a_lat,
+          anchorALong: highline.anchor_a_long,
+          anchorBLat: highline.anchor_b_lat,
+          anchorBLong: highline.anchor_b_long,
+        }),
+      }));
+    }, [highlines]);
 
-  const onShowMap = () => bottomSheetRef.current?.collapse();
+    const nearbyHighlines = useMemo<NearbyHighlineItem[]>(() => {
+      const [originLongitude, originLatitude] = deferredSortOrigin;
 
-  const renderItem = useCallback(
-    ({ item }: { item: NearbyHighlineItem }) => (
-      <View style={listingItemStyle}>
-        <HighlineCard
-          item={item.highline}
-          distanceFromUserMeters={item.distanceFromUserMeters}
-          animateMount={false}
-          onOpen={onHighlineOpen}
-        />
-      </View>
-    ),
-    [onHighlineOpen],
-  );
+      if (
+        !Number.isFinite(originLongitude) ||
+        !Number.isFinite(originLatitude)
+      ) {
+        return highlines.map((highline) => ({
+          highline,
+          distanceLabel: null,
+          statusLabel: statusLabels[highline.status as RigStatuses] ?? '',
+        }));
+      }
 
-  const renderHandle = useCallback(() => <ExploreHeader />, []);
+      const scoredHighlines = highlinesWithBrowseCoordinate.map(
+        ({ highline, browseCoordinate }, index) => {
+          const distanceFromUserMeters =
+            userLocation && browseCoordinate
+              ? haversineDistance(
+                  userLocation.latitude,
+                  userLocation.longitude,
+                  browseCoordinate[1],
+                  browseCoordinate[0],
+                )
+              : null;
 
-  const onSnapChange = useCallback(() => {
-    Haptics.selectionAsync();
-  }, []);
+          return {
+            highline,
+            index,
+            distanceLabel:
+              distanceFromUserMeters !== null
+                ? t('components.highline.card.distanceFromYou', {
+                    distance: formatDistanceFromUser(
+                      distanceFromUserMeters,
+                      locale,
+                    ),
+                  })
+                : null,
+            statusLabel: statusLabels[highline.status as RigStatuses] ?? '',
+            distanceScore: browseCoordinate
+              ? approximateDistanceScore(
+                  originLatitude,
+                  originLongitude,
+                  browseCoordinate[1],
+                  browseCoordinate[0],
+                )
+              : Number.POSITIVE_INFINITY,
+          };
+        },
+      );
 
-  return (
-    <BottomSheet
-      ref={bottomSheetRef}
-      snapPoints={snapPoints}
-      enablePanDownToClose={false}
-      enableDynamicSizing={false}
-      keyboardBehavior="extend"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
-      handleComponent={renderHandle}
-      onChange={onSnapChange}
-      style={{
-        overflow: 'hidden',
-        boxShadow: '1px 1px 4px rgba(0, 0, 0, 0.3)',
-        borderTopLeftRadius: SHEET_RADIUS,
-        borderTopRightRadius: SHEET_RADIUS,
-      }}
-      backgroundStyle={{
-        borderTopLeftRadius: SHEET_RADIUS,
-        borderTopRightRadius: SHEET_RADIUS,
-      }}
-      containerStyle={{ marginTop: top }}
-    >
-      <View style={listStyle}>
-        {nearbyHighlines.length > 0 ? (
-          <LegendList
-            data={nearbyHighlines}
-            renderItem={renderItem}
-            keyExtractor={keyExtractor}
-            contentContainerStyle={listContentContainerStyle}
-            estimatedItemSize={LISTING_ITEM_HEIGHT}
-            getFixedItemSize={getListingItemSize}
-            drawDistance={LISTING_ITEM_HEIGHT * 3}
-            style={listStyle}
-            renderScrollComponent={BottomSheetScrollView}
-            keyboardShouldPersistTaps="always"
-            recycleItems
-          />
-        ) : null}
-      </View>
-      <View
-        pointerEvents="box-none"
-        style={{
+      scoredHighlines.sort((left, right) => {
+        if (left.distanceScore === right.distanceScore) {
+          return left.index - right.index;
+        }
+
+        return left.distanceScore - right.distanceScore;
+      });
+
+      return scoredHighlines.map(({ highline, distanceLabel, statusLabel }) => ({
+        highline,
+        distanceLabel,
+        statusLabel,
+      }));
+    }, [
+      deferredSortOrigin,
+      highlines,
+      highlinesWithBrowseCoordinate,
+      locale,
+      statusLabels,
+      t,
+      userLocation,
+    ]);
+
+    const snapPoints = useMemo(() => {
+      return [
+        bottomSheetHandlerHeight
+          ? bottomSheetHandlerHeight + tabBarHeight
+          : '35%',
+        '100%',
+      ];
+    }, [bottomSheetHandlerHeight, tabBarHeight]);
+
+    // gorhom sizes BottomSheetContent through a Reanimated animated style, so its
+    // height never reaches Yoga during layout: `flex: 1` inside it resolves against
+    // an auto-height parent and the scrollable grows to fit its own content. That
+    // makes LegendList measure the whole content as its viewport, so it believes
+    // every row is on screen and there is nothing left to scroll to. The sheet
+    // container is inset by `top` and the handle sits above the content, so this is
+    // the height the content area actually gets.
+    const listHeight = Math.max(
+      windowHeight - top - bottomSheetHandlerHeight,
+      1,
+    );
+    const listStyle = useMemo(() => ({ height: listHeight }), [listHeight]);
+    const estimatedListSize = useMemo(
+      () => ({ width: windowWidth, height: listHeight }),
+      [listHeight, windowWidth],
+    );
+    const listContentContainerStyle = useMemo(
+      () => ({
+        paddingHorizontal: 16,
+        paddingBottom: LISTINGS_BOTTOM_PADDING + tabBarHeight,
+      }),
+      [tabBarHeight],
+    );
+    const containerStyle = useMemo(() => ({ marginTop: top }), [top]);
+    const mapToggleWrapperStyle = useMemo(
+      () =>
+        ({
           position: 'absolute',
           top: 0,
           left: 0,
           right: 0,
           bottom: tabBarHeight,
-        }}
+        }) as const,
+      [tabBarHeight],
+    );
+
+    const onShowMap = useCallback(() => {
+      bottomSheetRef.current?.collapse();
+    }, []);
+
+    const renderItem = useCallback(
+      ({ item }: { item: NearbyHighlineItem }) => (
+        <View style={listingItemStyle}>
+          <HighlineCard
+            item={item.highline}
+            distanceLabel={item.distanceLabel}
+            statusLabel={item.statusLabel}
+            animateMount={false}
+            onOpenId={handleOpenHighline}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        </View>
+      ),
+      [handleOpenHighline, handleToggleFavorite],
+    );
+
+    const renderHandle = useCallback(() => <ExploreHeader />, []);
+
+    const onSnapChange = useCallback(() => {
+      Haptics.selectionAsync();
+    }, []);
+
+    return (
+      <BottomSheet
+        ref={bottomSheetRef}
+        snapPoints={snapPoints}
+        enablePanDownToClose={false}
+        enableDynamicSizing={false}
+        keyboardBehavior="extend"
+        keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustResize"
+        handleComponent={renderHandle}
+        onChange={onSnapChange}
+        backgroundStyle={SHEET_BACKGROUND_STYLE}
+        containerStyle={containerStyle}
       >
-        <MapToggle onPress={onShowMap} />
-      </View>
-    </BottomSheet>
-  );
-};
+        <View style={listStyle}>
+          {nearbyHighlines.length > 0 ? (
+            <LegendList
+              data={nearbyHighlines}
+              renderItem={renderItem}
+              keyExtractor={keyExtractor}
+              itemsAreEqual={itemsAreEqual}
+              contentContainerStyle={listContentContainerStyle}
+              estimatedItemSize={LISTING_ITEM_HEIGHT}
+              estimatedListSize={estimatedListSize}
+              getFixedItemSize={getListingItemSize}
+              drawDistance={LISTING_ITEM_HEIGHT * 3}
+              maintainVisibleContentPosition={false}
+              style={listStyle}
+              renderScrollComponent={BottomSheetScrollView}
+              keyboardShouldPersistTaps="always"
+              recycleItems
+            />
+          ) : null}
+        </View>
+        <View pointerEvents="box-none" style={mapToggleWrapperStyle}>
+          <MapToggle onPress={onShowMap} />
+        </View>
+      </BottomSheet>
+    );
+  });
+
+ListingsBottomSheet.displayName = 'ListingsBottomSheet';
 
 export default ListingsBottomSheet;

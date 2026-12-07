@@ -33,6 +33,8 @@ export type HighlineDetail = {
   isHighlighted: boolean;
 };
 
+type StaticHighlineDetail = Omit<HighlineDetail, 'isHighlighted'>;
+
 export type LineProperties = {
   highID: string;
   color: string;
@@ -73,6 +75,41 @@ export type MarkerData = {
   focusedDetail: HighlineDetail | null;
 };
 
+function computeStaticDetail(highline: Highline): StaticHighlineDetail | null {
+  const { anchor_a_lat, anchor_a_long, anchor_b_lat, anchor_b_long } = highline;
+
+  if (
+    typeof anchor_a_lat !== 'number' ||
+    typeof anchor_a_long !== 'number' ||
+    typeof anchor_b_lat !== 'number' ||
+    typeof anchor_b_long !== 'number'
+  ) {
+    return null;
+  }
+
+  const distance = haversineDistance(
+    anchor_a_lat,
+    anchor_a_long,
+    anchor_b_lat,
+    anchor_b_long,
+  );
+
+  if (distance < 5) return null;
+
+  return {
+    highline,
+    distance,
+    midpoint: calculateMidpoint(
+      anchor_a_lat,
+      anchor_a_long,
+      anchor_b_lat,
+      anchor_b_long,
+    ),
+    anchorA: [anchor_a_long, anchor_a_lat],
+    anchorB: [anchor_b_long, anchor_b_lat],
+  };
+}
+
 /**
  * Derives all viewport-dependent marker data without synchronizing derived
  * state. The rendering component can therefore focus on native layers and
@@ -89,22 +126,48 @@ export const useMarkerData = ({
   cameraZoom: number;
   highlightedMarker: Highline | null;
 }): MarkerData => {
-  const points = useMemo<Supercluster.PointFeature<PointProperties>[]>(() => {
-    if (!highlines) return [];
+  const { points, staticDetailById, highlineById } = useMemo(() => {
+    const nextPoints: Supercluster.PointFeature<PointProperties>[] = [];
+    const nextDetailById = new Map<string, StaticHighlineDetail>();
+    const nextHighlineById = new Map<string, Highline>();
 
-    return highlines.map((highline) => ({
-      type: 'Feature',
-      properties: {
-        cluster: false,
-        category: 'highline',
-        highID: highline.id,
-        status: highline.status as RigStatuses,
-      },
-      geometry: {
-        type: 'Point',
-        coordinates: [highline.anchor_a_long, highline.anchor_a_lat],
-      },
-    }));
+    if (!highlines) {
+      return {
+        points: nextPoints,
+        staticDetailById: nextDetailById,
+        highlineById: nextHighlineById,
+      };
+    }
+
+    for (let i = 0; i < highlines.length; i += 1) {
+      const highline = highlines[i];
+      nextHighlineById.set(highline.id, highline);
+
+      nextPoints.push({
+        type: 'Feature',
+        properties: {
+          cluster: false,
+          category: 'highline',
+          highID: highline.id,
+          status: highline.status as RigStatuses,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [highline.anchor_a_long, highline.anchor_a_lat],
+        },
+      });
+
+      const detail = computeStaticDetail(highline);
+      if (detail) {
+        nextDetailById.set(highline.id, detail);
+      }
+    }
+
+    return {
+      points: nextPoints,
+      staticDetailById: nextDetailById,
+      highlineById: nextHighlineById,
+    };
   }, [highlines]);
 
   const supercluster = useMemo(() => {
@@ -122,93 +185,51 @@ export const useMarkerData = ({
     return supercluster.getClusters(cameraBounds, clusterZoom);
   }, [supercluster, cameraBounds, clusterZoom]);
 
-  /** Highlines whose Anchor A is an individual point in the current query. */
-  const visibleAnchorAHighlineIds = useMemo(() => {
-    const ids = new Set<string>();
+  // Extract a primitive key of visible unclustered highline IDs so panning
+  // when the visible unclustered set is unchanged (including zoomed-out empty
+  // set) keeps lineFeatures & anchorFeatures referentially identical and skips
+  // Mapbox native GeoJSON re-uploads.
+  const visibleAnchorAKey = useMemo(() => {
+    const ids: string[] = [];
 
-    clusters.forEach((point) => {
+    for (let i = 0; i < clusters.length; i += 1) {
+      const point = clusters[i];
       if (!isClusterFeature<PointProperties, Supercluster.AnyProps>(point)) {
-        ids.add(point.properties.highID);
+        ids.push(point.properties.highID);
       }
-    });
+    }
 
-    return ids;
+    if (ids.length === 0) return '';
+    ids.sort();
+    return ids.join(',');
   }, [clusters]);
 
-  /**
-   * Detail geometry is rendered for visible points and for the highlighted
-   * highline while the camera is transitioning between cluster states.
-   */
-  const detailHighlines = useMemo(() => {
-    if (highlightedMarker) {
-      const highlightedFromList = highlines?.find(
-        (highline) => highline.id === highlightedMarker.id,
-      );
+  const visibleAnchorAIds = useMemo(
+    () => (visibleAnchorAKey ? visibleAnchorAKey.split(',') : []),
+    [visibleAnchorAKey],
+  );
 
-      return highlightedFromList ? [highlightedFromList] : [highlightedMarker];
-    }
-
-    if (!highlines) return [];
-
-    return highlines.filter((highline) =>
-      visibleAnchorAHighlineIds.has(highline.id),
-    );
-  }, [highlines, highlightedMarker, visibleAnchorAHighlineIds]);
-
-  /** Keep the focused Anchor A visible until the cluster query catches up. */
-  const forcedHighlightedAnchorA = useMemo(() => {
-    if (!highlightedMarker) return null;
-
-    if (visibleAnchorAHighlineIds.has(highlightedMarker.id)) {
-      return null;
-    }
-
-    return highlightedMarker;
-  }, [highlightedMarker, visibleAnchorAHighlineIds]);
-
-  /** Resolve distance, midpoint and coordinates once per derived detail set. */
   const detailFeatures = useMemo<HighlineDetail[]>(() => {
+    if (highlightedMarker) {
+      const staticDetail =
+        staticDetailById.get(highlightedMarker.id) ??
+        computeStaticDetail(highlightedMarker);
+
+      return staticDetail ? [{ ...staticDetail, isHighlighted: true }] : [];
+    }
+
+    if (visibleAnchorAIds.length === 0) return [];
+
     const details: HighlineDetail[] = [];
-
-    detailHighlines.forEach((highline) => {
-      const { anchor_a_lat, anchor_a_long, anchor_b_lat, anchor_b_long } =
-        highline;
-
-      if (
-        typeof anchor_a_lat !== 'number' ||
-        typeof anchor_a_long !== 'number' ||
-        typeof anchor_b_lat !== 'number' ||
-        typeof anchor_b_long !== 'number'
-      ) {
-        return;
+    for (let i = 0; i < visibleAnchorAIds.length; i += 1) {
+      const staticDetail = staticDetailById.get(visibleAnchorAIds[i]);
+      if (staticDetail) {
+        details.push({ ...staticDetail, isHighlighted: false });
       }
-
-      const distance = haversineDistance(
-        anchor_a_lat,
-        anchor_a_long,
-        anchor_b_lat,
-        anchor_b_long,
-      );
-
-      if (distance < 5) return;
-
-      details.push({
-        highline,
-        distance,
-        midpoint: calculateMidpoint(
-          anchor_a_lat,
-          anchor_a_long,
-          anchor_b_lat,
-          anchor_b_long,
-        ),
-        anchorA: [anchor_a_long, anchor_a_lat],
-        anchorB: [anchor_b_long, anchor_b_lat],
-        isHighlighted: highlightedMarker?.id === highline.id,
-      });
-    });
+    }
 
     return details;
-  }, [detailHighlines, highlightedMarker?.id]);
+  }, [highlightedMarker, staticDetailById, visibleAnchorAIds]);
 
   const lineFeatures = useMemo<FeatureCollection<LineString, LineProperties>>(
     () => ({
@@ -261,48 +282,43 @@ export const useMarkerData = ({
       });
     };
 
-    clusters.forEach((point) => {
-      if (isClusterFeature<PointProperties, Supercluster.AnyProps>(point)) {
-        return;
-      }
-
-      const [longitude, latitude] = point.geometry.coordinates;
-
-      if (typeof longitude !== 'number' || typeof latitude !== 'number') {
-        return;
-      }
-
-      // While a highline is focused only its own Anchor A stays on the map.
+    if (highlightedMarker) {
+      const target =
+        highlineById.get(highlightedMarker.id) ?? highlightedMarker;
       if (
-        highlightedMarker &&
-        highlightedMarker.id !== point.properties.highID
+        typeof target.anchor_a_long === 'number' &&
+        typeof target.anchor_a_lat === 'number'
       ) {
-        return;
+        push(
+          target.id,
+          'a',
+          [target.anchor_a_long, target.anchor_a_lat],
+          target.status as RigStatuses,
+          true,
+        );
       }
-
-      push(
-        point.properties.highID,
-        'a',
-        [longitude, latitude],
-        point.properties.status,
-        highlightedMarker?.id === point.properties.highID,
-      );
-    });
-
-    if (forcedHighlightedAnchorA) {
-      push(
-        forcedHighlightedAnchorA.id,
-        'a',
-        [
-          forcedHighlightedAnchorA.anchor_a_long,
-          forcedHighlightedAnchorA.anchor_a_lat,
-        ],
-        forcedHighlightedAnchorA.status as RigStatuses,
-        true,
-      );
+    } else {
+      for (let i = 0; i < visibleAnchorAIds.length; i += 1) {
+        const highline = highlineById.get(visibleAnchorAIds[i]);
+        if (
+          !highline ||
+          typeof highline.anchor_a_long !== 'number' ||
+          typeof highline.anchor_a_lat !== 'number'
+        ) {
+          continue;
+        }
+        push(
+          highline.id,
+          'a',
+          [highline.anchor_a_long, highline.anchor_a_lat],
+          highline.status as RigStatuses,
+          false,
+        );
+      }
     }
 
-    detailFeatures.forEach(({ highline, anchorB, isHighlighted }) => {
+    for (let i = 0; i < detailFeatures.length; i += 1) {
+      const { highline, anchorB, isHighlighted } = detailFeatures[i];
       push(
         highline.id,
         'b',
@@ -310,10 +326,10 @@ export const useMarkerData = ({
         highline.status as RigStatuses,
         isHighlighted,
       );
-    });
+    }
 
     return { type: 'FeatureCollection', features };
-  }, [clusters, detailFeatures, forcedHighlightedAnchorA, highlightedMarker]);
+  }, [detailFeatures, highlineById, highlightedMarker, visibleAnchorAIds]);
 
   const focusedDetail = useMemo(
     () => detailFeatures.find((detail) => detail.isHighlighted) ?? null,

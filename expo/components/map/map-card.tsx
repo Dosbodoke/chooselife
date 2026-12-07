@@ -20,7 +20,11 @@ import {
   vec,
 } from 'react-native-skia';
 
-import type { Highline } from '~/hooks/use-highline';
+import {
+  useToggleFavoriteMutation,
+  type Highline,
+  type ToggleFavoriteVariables,
+} from '~/hooks/use-highline';
 
 import { HighlineCard } from '../highline/highline-card';
 import { getHighlineBrowseCoordinate, haversineDistance } from './utils';
@@ -62,6 +66,19 @@ export const MapCardList = ({
     (state) => state.bottomSheetHandlerHeight,
   );
   const userLocation = useMapStore((state) => state.userLocation);
+  const { mutateAsync: toggleFavorite, isPending: isTogglePending } =
+    useToggleFavoriteMutation();
+  const isTogglePendingRef = React.useRef(isTogglePending);
+  isTogglePendingRef.current = isTogglePending;
+  const handleToggleFavorite = React.useCallback(
+    (variables: ToggleFavoriteVariables) => {
+      if (isTogglePendingRef.current) return;
+      toggleFavorite(variables).catch((e) => {
+        console.error('Failed to toggle favorite status:', e);
+      });
+    },
+    [toggleFavorite],
+  );
 
   // Theme colors – dark or light
   const theme = React.useMemo(
@@ -229,6 +246,8 @@ export const MapCardList = ({
             item={high}
             isFocused={high.id === focusedMarker?.id}
             onPress={() => handleCardPress(high)}
+            onToggleFavorite={handleToggleFavorite}
+            animateMount={false}
             className="h-48 w-80"
             distanceFromUserMeters={distanceByHighlineId.get(high.id)}
           />

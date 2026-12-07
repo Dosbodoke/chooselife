@@ -1,7 +1,7 @@
 import MapboxGL from '@rnmapbox/maps';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMapStore } from '~/store/map-store';
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { isClusterFeature, type Supercluster } from 'react-native-clusterer';
 import Animated, {
@@ -180,20 +180,32 @@ const AnimatedCluster: React.FC<{
 
 const ClusteredMarker = React.memo(
   ({
+    clusterId,
     coordinate,
     pointCount,
     size,
     onPress,
   }: {
+    clusterId: number;
     coordinate: [number, number];
     pointCount: number;
     size: number;
-    onPress: () => void;
-  }) => (
-    <MapboxGL.MarkerView coordinate={coordinate} {...NEVER_COLLIDE}>
-      <AnimatedCluster pointCount={pointCount} size={size} onPress={onPress} />
-    </MapboxGL.MarkerView>
-  ),
+    onPress: (clusterId: number) => void;
+  }) => {
+    const handlePress = useCallback(() => {
+      onPress(clusterId);
+    }, [clusterId, onPress]);
+
+    return (
+      <MapboxGL.MarkerView coordinate={coordinate} {...NEVER_COLLIDE}>
+        <AnimatedCluster
+          pointCount={pointCount}
+          size={size}
+          onPress={handlePress}
+        />
+      </MapboxGL.MarkerView>
+    );
+  },
 );
 
 type MarkerShapeLayersProps = Pick<
@@ -306,10 +318,11 @@ const ClusterMarkers = React.memo(
         return (
           <ClusteredMarker
             key={`cluster-${point.properties.cluster_id}`}
+            clusterId={point.properties.cluster_id}
             size={size}
-            coordinate={[longitude, latitude]}
+            coordinate={point.geometry.coordinates as [number, number]}
             pointCount={point.properties.point_count}
-            onPress={() => onPress(point.properties.cluster_id)}
+            onPress={onPress}
           />
         );
       })}
@@ -338,6 +351,10 @@ const useMarkerInteractions = ({
   updateMarkers,
 }: MarkerInteractionParams) => {
   const queryClient = useQueryClient();
+  const clustersRef = useRef(clusters);
+  clustersRef.current = clusters;
+  const cameraZoomRef = useRef(cameraZoom);
+  cameraZoomRef.current = cameraZoom;
 
   const handleClusterPress = useCallback(
     (cluster_id: number): void => {
@@ -347,7 +364,7 @@ const useMarkerInteractions = ({
       // Never fly past the point where the cluster is gone anyway.
       const clampedZoom = Math.min(expansionZoom, UNCLUSTERED_ZOOM);
 
-      const cluster = clusters.find(
+      const cluster = clustersRef.current.find(
         (candidate) =>
           isClusterFeature<PointProperties, Supercluster.AnyProps>(candidate) &&
           candidate.properties.cluster_id === cluster_id,
@@ -357,7 +374,7 @@ const useMarkerInteractions = ({
 
       const [lng, lat] = cluster.geometry.coordinates;
 
-      const zoomDifference = clampedZoom - cameraZoom;
+      const zoomDifference = clampedZoom - cameraZoomRef.current;
       const shouldHighlightCards = zoomDifference < 0.5;
 
       if (shouldHighlightCards) {
@@ -368,12 +385,15 @@ const useMarkerInteractions = ({
             highlineKeyFactory.list(profileId),
           ) || [];
 
+        const highlineById = new Map<string, Highline>();
+        for (let i = 0; i < highlinesData.length; i += 1) {
+          highlineById.set(highlinesData[i].id, highlinesData[i]);
+        }
+
         const highlinesFromLeaves: Highline[] = [];
 
         leaves.forEach((leaf) => {
-          const highline = highlinesData.find(
-            (high) => high.id === leaf.properties.highID,
-          );
+          const highline = highlineById.get(leaf.properties.highID);
 
           if (highline) {
             highlinesFromLeaves.push(highline);
@@ -394,15 +414,7 @@ const useMarkerInteractions = ({
         animationMode: 'flyTo',
       });
     },
-    [
-      queryClient,
-      supercluster,
-      cameraZoom,
-      cameraRef,
-      updateMarkers,
-      clusters,
-      profileId,
-    ],
+    [queryClient, supercluster, cameraRef, updateMarkers, profileId],
   );
 
   const handleMarkerSelect = useCallback(

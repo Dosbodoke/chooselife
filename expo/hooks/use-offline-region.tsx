@@ -9,7 +9,7 @@ const CHOOSELIFE_BOUNDS: [number, number, number, number] = [
 ];
 const PACK_NAME = 'chooselife';
 
-export const useOfflineRegion = async () => {
+export const useOfflineRegion = () => {
   const handleDownloadRegion = useCallback(async () => {
     try {
       const packs = await Mapbox.offlineManager.getPacks();
