@@ -6,7 +6,7 @@ import {
   type ImageSource,
 } from 'expo-image';
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -228,11 +228,13 @@ export const HighlineImage: React.FC<{
     // Fast path for recycled list cards:
     // - Render `<Image>` directly with absolute fill (parent card already clips
     //   and provides the muted background), eliminating redundant wrapper Views.
-    // - `enforceEarlyResizing` decodes thumbnails at card bounds on SDWebImage's
-    //   background queue instead of decoding multi-megapixel photos into memory.
-    // - `allowDownscaling={false}` prevents expo-image from re-running
-    //   synchronous UIGraphicsImageRenderer resizing on the iOS main thread on
-    //   every memory-cache hit during scroll recycling.
+    // - On iOS, `enforceEarlyResizing` decodes thumbnails at card bounds on
+    //   SDWebImage's background queue, while `allowDownscaling={false}` stops
+    //   expo-image from re-running synchronous UIGraphicsImageRenderer resizing
+    //   on the main thread on every memory-cache hit.
+    // - On Android, `enforceEarlyResizing` is iOS-only; Glide uses
+    //   `allowDownscaling={true}` (ContentFitDownsampleStrategy) to downsample
+    //   multi-megapixel photos off the main thread.
     if (isListCard) {
       return (
         <Image
@@ -240,7 +242,7 @@ export const HighlineImage: React.FC<{
           recyclingKey={coverImageId ?? undefined}
           cachePolicy="memory-disk"
           contentFit="cover"
-          allowDownscaling={false}
+          allowDownscaling={Platform.OS !== 'ios'}
           enforceEarlyResizing
           alt="Image of the Highline"
           onError={handleError}
