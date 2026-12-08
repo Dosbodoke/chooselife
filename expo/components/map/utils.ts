@@ -122,3 +122,34 @@ export const calculateMidpoint = (
 
   return [(lon3 * 180) / Math.PI, (lat3 * 180) / Math.PI];
 };
+
+const numberFormatterCache = new Map<string, Intl.NumberFormat>();
+
+function getNumberFormatter(locale: string, fractionDigits: number) {
+  const key = `${locale}:${fractionDigits}`;
+  let formatter = numberFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
+    numberFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+export const formatDistanceFromUser = (
+  distanceFromUserMeters: number,
+  locale: string,
+) => {
+  if (distanceFromUserMeters < 1000) {
+    return `${getNumberFormatter(locale, 0).format(distanceFromUserMeters)}m`;
+  }
+
+  const distanceInKilometers = distanceFromUserMeters / 1000;
+  const fractionDigits = distanceInKilometers >= 10 ? 0 : 1;
+
+  return `${getNumberFormatter(locale, fractionDigits).format(
+    distanceInKilometers,
+  )}km`;
+};

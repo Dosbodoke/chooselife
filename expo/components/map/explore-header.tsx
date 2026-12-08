@@ -164,7 +164,7 @@ const ExploreHeader = React.memo(() => {
   return (
     <View
       onLayout={(e) => setBottomSheetHandlerHeight(e.nativeEvent.layout.height)}
-      className="gap-3 pb-2 bg-background"
+      className="gap-3 pb-2 bg-background rounded-t-3xl"
     >
       {/* Drag Handle */}
       <View className="pt-3">

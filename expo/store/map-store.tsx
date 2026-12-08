@@ -65,33 +65,51 @@ export const useMapStore = create<State & Actions>((set) => ({
     });
   },
   setUserLocation: (location) => {
-    set(() => ({
-      userLocation: location,
-    }));
+    set((current) => {
+      if (current.userLocation === location) return current;
+      if (
+        current.userLocation &&
+        location &&
+        Math.abs(current.userLocation.latitude - location.latitude) < 1e-6 &&
+        Math.abs(current.userLocation.longitude - location.longitude) < 1e-6
+      ) {
+        return current;
+      }
+      return { userLocation: location };
+    });
   },
   setBottomSheeHandlerHeight: (height: number) => {
-    set(() => ({
-      bottomSheetHandlerHeight: height,
-    }));
+    const rounded = Math.round(height);
+    set((current) =>
+      current.bottomSheetHandlerHeight === rounded
+        ? current
+        : { bottomSheetHandlerHeight: rounded },
+    );
   },
   setHighlightedMarker: (marker: Highline | null) => {
-    set(() => ({
-      highlightedMarker: marker,
-    }));
+    set((current) =>
+      current.highlightedMarker === marker
+        ? current
+        : { highlightedMarker: marker },
+    );
   },
   setClusteredMarkers: (markers: Highline[]) => {
-    set(() => ({
-      clusteredMarkers: markers,
-    }));
+    set((current) =>
+      current.clusteredMarkers.length === 0 && markers.length === 0
+        ? current
+        : { clusteredMarkers: markers },
+    );
   },
   setSearchQuery: (query: string) => {
-    set(() => ({
-      searchQuery: query,
-    }));
+    set((current) =>
+      current.searchQuery === query ? current : { searchQuery: query },
+    );
   },
   setActiveCategory: (category: HighlineCategory | null) => {
-    set(() => ({
-      activeCategory: category,
-    }));
+    set((current) =>
+      current.activeCategory === category
+        ? current
+        : { activeCategory: category },
+    );
   },
 }));

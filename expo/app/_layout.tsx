@@ -40,13 +40,16 @@ Sentry.init({
   // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
   sendDefaultPii: true,
 
-  // Configure Session Replay
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1,
-  integrations: [
-    Sentry.mobileReplayIntegration(),
-    Sentry.feedbackIntegration(),
-  ],
+  // Configure Session Replay (skip entirely in dev so Sentry's native iOS
+  // RunLoop screenshot observer never runs while `enabled` is false).
+  replaysSessionSampleRate: __DEV__ ? 0 : 0.1,
+  replaysOnErrorSampleRate: __DEV__ ? 0 : 1,
+  integrations: __DEV__
+    ? []
+    : [
+        Sentry.mobileReplayIntegration({ enableFastViewRendering: true }),
+        Sentry.feedbackIntegration(),
+      ],
 
   // uncomment the line below to enable Spotlight (https://spotlightjs.com)
   // spotlight: __DEV__,
