@@ -9,7 +9,7 @@ interface MapToggleProps {
   onPress: () => void;
 }
 
-export const MapToggle: React.FC<MapToggleProps> = ({ onPress }) => {
+export const MapToggle: React.FC<MapToggleProps> = React.memo(({ onPress }) => {
   const { t } = useTranslation();
 
   return (
@@ -25,4 +25,6 @@ export const MapToggle: React.FC<MapToggleProps> = ({ onPress }) => {
       </TouchableOpacity>
     </View>
   );
-};
+});
+
+MapToggle.displayName = 'MapToggle';

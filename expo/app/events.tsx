@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { CalendarDaysIcon } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,6 +65,7 @@ const EventsPage = () => {
   const { t } = useTranslation();
   const { locale } = useI18n();
   const { filteredEvents, query } = useEvents();
+  const headerHeight = useHeaderHeight();
   
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilterType>('all');
   const [countryFilter, setCountryFilter] = useState<string>('all');
@@ -89,10 +91,15 @@ const EventsPage = () => {
 
   return (
     <>
-      <Stack.Screen options={{ title: t('app.events.title') }} />
+      <Stack.Screen
+        options={{ title: t('app.events.title'), headerTransparent: true }}
+      />
       <SafeAreaView className="flex-1 bg-gray-100" edges={['left', 'right', 'bottom']}>
-        {/* Filter Section */}
-        <View className="bg-white border-b border-gray-100">
+        {/* Filter Section, offset so it starts below the transparent header */}
+        <View
+          className="bg-white border-b border-gray-100"
+          style={{ paddingTop: headerHeight }}
+        >
           {/* Category Filter Chips */}
           <ScrollView
             horizontal

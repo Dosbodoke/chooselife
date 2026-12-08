@@ -265,6 +265,22 @@ export default function ExploreMap() {
     [focusHighline, setHighlightedMarker],
   );
 
+  const clearButtonStyle = useMemo(
+    () =>
+      ({
+        position: 'absolute',
+        top: insets.top + 16,
+        left: insets.left + 8,
+        width: 48,
+        height: 48,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'white',
+      }) as const,
+    [insets.left, insets.top],
+  );
+
   if (isMapStyleLoading) {
     return <View style={FILL_STYLE} />;
   }
@@ -321,17 +337,7 @@ export default function ExploreMap() {
           accessibilityLabel={t('components.onboard.goBack')}
           testID="map-clear-selection"
           onPress={handleMapPress}
-          style={{
-            position: 'absolute',
-            top: insets.top + 16,
-            left: insets.left + 8,
-            width: 48,
-            height: 48,
-            borderRadius: 8,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'white',
-          }}
+          style={clearButtonStyle}
         >
           <Icon as={ChevronLeftIcon} size={24} color="black" />
         </TouchableOpacity>
