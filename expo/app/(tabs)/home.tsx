@@ -66,7 +66,7 @@ export default function HomeScreen() {
               surface: '#18181b',
               glow: 'rgba(139, 92, 246, 0.55)',
               onPress: () => {
-                router.push('/organizations');
+                router.navigate('/(tabs)/organizations');
               },
             },
           ]}
