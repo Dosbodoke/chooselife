@@ -1,20 +1,19 @@
 import { useEvents } from '@chooselife/ui';
+import SlacCabeMaisImage from '~/assets/images/slac-cabe-mais.png';
 import { Link, useRouter } from 'expo-router';
 import { StatusBar, StatusBarStyle } from 'expo-status-bar';
 import { CalendarIcon } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Pressable, View } from 'react-native';
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { useOnlineStatus } from '~/context/react-query';
-import { getR2PublicUrl } from '~/lib/r2';
 import { _layoutAnimation } from '~/utils/constants';
 
 import { EventCard, EventCardSkeleton } from '~/components/event-card';
@@ -29,39 +28,47 @@ import { Widget, WIDGET_HERO_BASE_HEIGHT } from '~/components/widget';
 const STATUS_BAR_SWITCH_OFFSET = WIDGET_HERO_BASE_HEIGHT - 48;
 
 export default function HomeScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const isOnline = useOnlineStatus();
   const [statusBarStyle, setStatusBarStyle] =
     React.useState<StatusBarStyle>('light');
+  const scrollY = useSharedValue(0);
 
-  const handleScroll = React.useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const nextStyle: StatusBarStyle =
-        event.nativeEvent.contentOffset.y >= STATUS_BAR_SWITCH_OFFSET
-          ? 'dark'
-          : 'light';
-
-      setStatusBarStyle((currentStyle) =>
-        currentStyle === nextStyle ? currentStyle : nextStyle,
-      );
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.set(event.contentOffset.y);
     },
-    [],
+  });
+
+  useAnimatedReaction(
+    () => scrollY.get() >= STATUS_BAR_SWITCH_OFFSET,
+    (isDark, previous) => {
+      if (previous !== null && isDark !== previous) {
+        scheduleOnRN(setStatusBarStyle, isDark ? 'dark' : 'light');
+      }
+    },
   );
 
   return (
     <SafeAreaOfflineView edges={['left', 'right']}>
       <StatusBar style={isOnline ? statusBarStyle : 'dark'} />
-      <ScrollView onScroll={handleScroll} scrollEventThrottle={16}>
+      <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16}>
         <Widget
+          scrollY={scrollY}
           items={[
             {
-              id: 'slack',
-              title: 'SLACK',
-              subtitle: 'Conheça a associação',
-              background: getR2PublicUrl('promo', 'slack-promo.png'),
-              contentPosition: 'center',
+              id: 'slac',
+              eyebrow: t('app.(tabs).home.widget.slac.eyebrow'),
+              title: t('app.(tabs).home.widget.slac.title'),
+              subtitle: t('app.(tabs).home.widget.slac.subtitle'),
+              cta: t('app.(tabs).home.widget.slac.cta'),
+              image: SlacCabeMaisImage,
+              kind: 'brand',
+              surface: '#18181b',
+              glow: 'rgba(139, 92, 246, 0.55)',
               onPress: () => {
-                router.push('/organizations');
+                router.navigate('/(tabs)/organizations');
               },
             },
           ]}
@@ -74,7 +81,7 @@ export default function HomeScreen() {
           <Ranking />
         </View>
         <FloatingTabBarSpacer />
-      </ScrollView>
+      </Animated.ScrollView>
     </SafeAreaOfflineView>
   );
 }
