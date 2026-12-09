@@ -59,7 +59,13 @@ export type WidgetItem = {
  * pill button. With several promos it auto-advances like a story: tap the
  * right side for next, the left side for previous, hold to pause.
  */
-export function Widget({ items }: { items: WidgetItem[] }) {
+export function Widget({
+  items,
+  scrollY,
+}: {
+  items: WidgetItem[];
+  scrollY?: SharedValue<number>;
+}) {
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -70,6 +76,23 @@ export function Widget({ items }: { items: WidgetItem[] }) {
   const progress = useSharedValue(0);
   const hasMany = items.length > 1;
   const item = items[index % items.length];
+
+  const backgroundStyle = useAnimatedStyle(() => {
+    const y = scrollY ? scrollY.get() : 0;
+    if (y >= 0) {
+      return { transform: [{ translateY: 0 }, { scale: 1 }] };
+    }
+    return {
+      transform: [{ translateY: y / 2 }, { scale: 1 - y / height }],
+    };
+  });
+
+  const progressBarStyle = useAnimatedStyle(() => {
+    const y = scrollY ? scrollY.get() : 0;
+    return {
+      transform: [{ translateY: y < 0 ? y : 0 }],
+    };
+  });
 
   const play = (from: number) => {
     if (!hasMany) return;
@@ -114,14 +137,20 @@ export function Widget({ items }: { items: WidgetItem[] }) {
   };
 
   return (
-    <View style={{ height }} className="overflow-hidden bg-black">
+    <View style={{ height }}>
       <Animated.View
-        key={item.id}
-        entering={FadeIn.duration(450)}
-        exiting={FadeOut.duration(450)}
-        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, backgroundStyle]}
+        className="overflow-hidden bg-black"
       >
-        <SlideBackground item={item} top={top} />
+        <Animated.View
+          key={item.id}
+          entering={FadeIn.duration(450)}
+          exiting={FadeOut.duration(450)}
+          style={StyleSheet.absoluteFill}
+        >
+          <SlideBackground item={item} top={top} />
+        </Animated.View>
       </Animated.View>
 
       {/* Tap zones sit under the copy; the copy lets touches fall through. */}
@@ -148,10 +177,10 @@ export function Widget({ items }: { items: WidgetItem[] }) {
       />
 
       {hasMany ? (
-        <View
+        <Animated.View
           pointerEvents="none"
           className="absolute inset-x-4 flex-row gap-1"
-          style={{ top: top + 8 }}
+          style={[{ top: top + 8 }, progressBarStyle]}
         >
           {items.map((it, i) => (
             <ProgressSegment
@@ -161,7 +190,7 @@ export function Widget({ items }: { items: WidgetItem[] }) {
               progress={progress}
             />
           ))}
-        </View>
+        </Animated.View>
       ) : null}
 
       <View

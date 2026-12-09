@@ -5,14 +5,13 @@ import { StatusBar, StatusBarStyle } from 'expo-status-bar';
 import { CalendarIcon } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Pressable, View } from 'react-native';
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { useOnlineStatus } from '~/context/react-query';
 import { _layoutAnimation } from '~/utils/constants';
@@ -34,26 +33,29 @@ export default function HomeScreen() {
   const isOnline = useOnlineStatus();
   const [statusBarStyle, setStatusBarStyle] =
     React.useState<StatusBarStyle>('light');
+  const scrollY = useSharedValue(0);
 
-  const handleScroll = React.useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const nextStyle: StatusBarStyle =
-        event.nativeEvent.contentOffset.y >= STATUS_BAR_SWITCH_OFFSET
-          ? 'dark'
-          : 'light';
-
-      setStatusBarStyle((currentStyle) =>
-        currentStyle === nextStyle ? currentStyle : nextStyle,
-      );
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.set(event.contentOffset.y);
     },
-    [],
+  });
+
+  useAnimatedReaction(
+    () => scrollY.get() >= STATUS_BAR_SWITCH_OFFSET,
+    (isDark, previous) => {
+      if (previous !== null && isDark !== previous) {
+        scheduleOnRN(setStatusBarStyle, isDark ? 'dark' : 'light');
+      }
+    },
   );
 
   return (
     <SafeAreaOfflineView edges={['left', 'right']}>
       <StatusBar style={isOnline ? statusBarStyle : 'dark'} />
-      <ScrollView onScroll={handleScroll} scrollEventThrottle={16}>
+      <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16}>
         <Widget
+          scrollY={scrollY}
           items={[
             {
               id: 'slac',
@@ -79,7 +81,7 @@ export default function HomeScreen() {
           <Ranking />
         </View>
         <FloatingTabBarSpacer />
-      </ScrollView>
+      </Animated.ScrollView>
     </SafeAreaOfflineView>
   );
 }
