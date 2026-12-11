@@ -485,7 +485,11 @@
             "subtitle": "📅",
             "message": "A montagem está planejada para {{date}}, você pode voltar e fazer modificações quando precisar."
           },
-          "button": "Ver o Highline"
+          "button": "Ver o Highline",
+          "anchors": {
+            "title": "Fotos das ancoragens (opcional)",
+            "description": "Uma foto de cada ancoragem ajuda os próximos montadores. Ela aparece com a data desta montagem, como referência histórica."
+          }
         },
         "dateForm": {
           "immediate": {
@@ -511,7 +515,8 @@
         "openHint": "Abre a foto em tela cheia",
         "close": "Fechar foto",
         "label": "Foto de {{name}}",
-        "error": "Não foi possível carregar a foto"
+        "error": "Não foi possível carregar a foto",
+        "cover": "Capa"
       }
     },
     "profile": {
@@ -701,7 +706,8 @@
             "left": "Loop à esquerda",
             "right": "Loop à direita",
             "none": "Sem loops"
-          }
+          },
+          "anchors": "Ancoragens"
         }
       },
       "info": {
@@ -741,6 +747,55 @@
           "title": "Setup não encontrado",
           "description": "Algo de inesperado aconteceu e o setup não foi encontrado, por favor, tente novamente mais tarde",
           "buttonCancel": "Cancelar"
+        }
+      },
+      "anchors": {
+        "title": "Ancoragens",
+        "anchor": {
+          "a": "Ancoragem A",
+          "b": "Ancoragem B"
+        },
+        "source": "Montagem de {{date}}",
+        "sourceBy": "Montagem de {{date}} · {{user}}",
+        "suggestion": "Foto anterior · {{source}}",
+        "removed": "Removida desta montagem",
+        "empty": "Sem foto ainda",
+        "view": "Ver",
+        "disclaimer": "Fotos históricas de montagens anteriores. Elas não mostram o estado atual das ancoragens — sempre inspecione você mesmo.",
+        "plannedHint": "Fotos das ancoragens podem ser adicionadas quando a fita estiver montada.",
+        "riggersOnly": "Só quem está listado como montador desta montagem pode adicionar ou alterar as fotos das ancoragens.",
+        "remove": {
+          "title": "Remover a foto da {{anchor}}?",
+          "message": "Ela será removida desta montagem. Fotos de outras montagens continuam.",
+          "cancel": "Cancelar",
+          "confirm": "Remover"
+        },
+        "note": {
+          "placeholder": "Nota curta, ex.: 2 chapeletas + corrente",
+          "save": "Salvar",
+          "cancel": "Cancelar",
+          "add": "Adicionar nota",
+          "edit": "Editar nota"
+        },
+        "a11y": {
+          "view": "Ver foto da {{anchor}}"
+        },
+        "errors": {
+          "unknown": "Algo deu errado. Tente novamente.",
+          "network": "Sem conexão. Verifique sua internet e tente novamente.",
+          "unauthorized": "Entre na sua conta para alterar as fotos das ancoragens.",
+          "anchor_photos_paused": "O envio de fotos está pausado no momento. As fotos existentes continuam visíveis.",
+          "anchor_photo_quota_exceeded": "Você atingiu o limite de envios de hoje. Tente novamente amanhã.",
+          "anchor_photo_not_a_rigger": "Só quem está listado como montador desta montagem pode alterar as fotos das ancoragens.",
+          "anchor_photo_event_planned": "Fotos das ancoragens podem ser adicionadas quando a fita estiver montada.",
+          "anchor_photo_event_not_found": "Esta montagem não existe mais.",
+          "anchor_photo_too_large": "Não foi possível deixar esta foto pequena o suficiente. Tente outra.",
+          "anchor_photo_note_too_long": "A nota deve ter menos de 280 caracteres.",
+          "anchor_photo_upload_expired": "O envio demorou demais. Tente novamente.",
+          "anchor_photo_upload_incomplete": "O envio não terminou. Tente novamente.",
+          "anchor_photo_upload_not_found": "O envio não terminou. Tente novamente.",
+          "anchor_photo_not_found": "Esta foto foi removida.",
+          "anchor_photo_invalid_anchor": "Algo deu errado. Tente novamente."
         }
       }
     },

@@ -1838,6 +1838,61 @@ export type Database = {
           },
         ]
       }
+      rig_setup_anchor_photo: {
+        Row: {
+          anchor: string
+          contributed_by: string | null
+          highline_id: string
+          id: number
+          note: string | null
+          object_id: string | null
+          setup_id: number
+          updated_at: string
+        }
+        Insert: {
+          anchor: string
+          contributed_by?: string | null
+          highline_id: string
+          id?: never
+          note?: string | null
+          object_id?: string | null
+          setup_id: number
+          updated_at?: string
+        }
+        Update: {
+          anchor?: string
+          contributed_by?: string | null
+          highline_id?: string
+          id?: never
+          note?: string | null
+          object_id?: string | null
+          setup_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rig_setup_anchor_photo_contributed_by_fkey"
+            columns: ["contributed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rig_setup_anchor_photo_highline_id_fkey"
+            columns: ["highline_id"]
+            isOneToOne: false
+            referencedRelation: "highline"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rig_setup_anchor_photo_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "rig_setup"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rig_setup_webbing: {
         Row: {
           description: string | null
@@ -2117,6 +2172,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_anchor_photo_cleanup: {
+        Args: { p_limit?: number }
+        Returns: {
+          full_key: string
+          object_id: string
+          preview_key: string
+        }[]
+      }
       claim_initial_payment: {
         Args: {
           p_obligation_id: string
@@ -2153,6 +2216,10 @@ export type Database = {
         Args: { p_day: number; p_month: number; p_year: number }
         Returns: string
       }
+      commit_anchor_photo_upload: {
+        Args: { p_note?: string; p_object_id: string; p_user_id: string }
+        Returns: string
+      }
       end_association_membership: {
         Args: {
           p_organization_id: string
@@ -2182,6 +2249,10 @@ export type Database = {
           assignment_id: string
           schedule_id: string
         }[]
+      }
+      finish_anchor_photo_cleanup: {
+        Args: { p_object_ids: string[] }
+        Returns: number
       }
       first_recurring_due_date: {
         Args: {
@@ -2772,6 +2843,25 @@ export type Database = {
           obligation_status: Database["public"]["Enums"]["payment_obligation_status_enum"]
         }[]
       }
+      remove_anchor_photo: {
+        Args: { p_anchor: string; p_setup_id: number; p_user_id: string }
+        Returns: string
+      }
+      reserve_anchor_photo_upload: {
+        Args: {
+          p_anchor: string
+          p_full_bytes: number
+          p_preview_bytes: number
+          p_setup_id: number
+          p_user_id: string
+        }
+        Returns: {
+          expires_at: string
+          full_key: string
+          object_id: string
+          preview_key: string
+        }[]
+      }
       resolve_association_person: {
         Args: { p_organization_id: string; p_user_id: string }
         Returns: string
@@ -2786,6 +2876,10 @@ export type Database = {
         }[]
       }
       slugify: { Args: { value: string }; Returns: string }
+      set_anchor_photo_note: {
+        Args: { p_anchor: string; p_note: string; p_setup_id: number }
+        Returns: string
+      }
       submit_association_application: {
         Args: {
           p_application_id: string
