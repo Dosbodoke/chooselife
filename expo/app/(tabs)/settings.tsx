@@ -88,6 +88,15 @@ export default function SettingsPage() {
             </Pressable>
           </Link>
 
+          <Link href="/passport" asChild>
+            <Pressable className="flex-row items-center gap-3 rounded-xl bg-[#8B071F] p-4 active:opacity-80">
+              <Text className="flex-1 text-lg font-bold text-white">
+                {t('app.passport.title')} {new Date().getFullYear()}
+              </Text>
+              <Icon as={ChevronRightIcon} className="size-5 text-white" />
+            </Pressable>
+          </Link>
+
           <View className="gap-2">
             <Text className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
               {t('components.settings.my-webbing.gearSection')}

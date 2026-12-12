@@ -1,4 +1,5 @@
 import { useEvents } from '@chooselife/ui';
+import PassportWalkerImage from '~/assets/images/passport-walker.png';
 import SlacCabeMaisImage from '~/assets/images/slac-cabe-mais.png';
 import { Link, useRouter } from 'expo-router';
 import { StatusBar, StatusBarStyle } from 'expo-status-bar';
@@ -57,6 +58,22 @@ export default function HomeScreen() {
         <Widget
           scrollY={scrollY}
           items={[
+            {
+              id: 'passport',
+              eyebrow: t('app.(tabs).home.widget.passport.eyebrow'),
+              title: t('app.(tabs).home.widget.passport.title', {
+                year: new Date().getFullYear(),
+              }),
+              subtitle: t('app.(tabs).home.widget.passport.subtitle'),
+              cta: t('app.(tabs).home.widget.passport.cta'),
+              image: PassportWalkerImage,
+              kind: 'brand',
+              surface: '#8B071F',
+              glow: 'rgba(255, 90, 95, 0.45)',
+              onPress: () => {
+                router.push('/passport');
+              },
+            },
             {
               id: 'slac',
               eyebrow: t('app.(tabs).home.widget.slac.eyebrow'),
