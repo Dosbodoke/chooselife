@@ -8,6 +8,7 @@ import {
 } from '@gorhom/bottom-sheet';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { usePassport } from '~/features/passport/load';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { Link, useRouter } from 'expo-router';
@@ -46,13 +47,14 @@ import { SafeAreaOfflineView } from '~/components/offline-banner';
 import { SignOutSheet } from '~/components/settings/sign-out-sheet';
 import { SupabaseAvatar } from '~/components/supabase-avatar';
 import { Button } from '~/components/ui/button';
-import { PrimaryButton } from '~/components/ui/primary-button';
 import { Icon } from '~/components/ui/icon';
+import { PrimaryButton } from '~/components/ui/primary-button';
 import { Text } from '~/components/ui/text';
 
 export default function SettingsPage() {
   const { t } = useTranslation();
   const { profile, isLoginPending } = useAuth();
+  const hasPassport = !!usePassport().data;
   const isOnline = useOnlineStatus();
   const tabBarHeight = useFloatingTabBarHeight();
   const router = useRouter();
@@ -88,14 +90,16 @@ export default function SettingsPage() {
             </Pressable>
           </Link>
 
-          <Link href="/passport" asChild>
-            <Pressable className="flex-row items-center gap-3 rounded-xl bg-[#8B071F] p-4 active:opacity-80">
-              <Text className="flex-1 text-lg font-bold text-white">
-                {t('app.passport.title')} {new Date().getFullYear()}
-              </Text>
-              <Icon as={ChevronRightIcon} className="size-5 text-white" />
-            </Pressable>
-          </Link>
+          {hasPassport && (
+            <Link href="/passport" asChild>
+              <Pressable className="flex-row items-center gap-3 rounded-xl bg-[#8B071F] p-4 active:opacity-80">
+                <Text className="flex-1 text-lg font-bold text-white">
+                  {t('app.passport.title')} {new Date().getFullYear()}
+                </Text>
+                <Icon as={ChevronRightIcon} className="size-5 text-white" />
+              </Pressable>
+            </Link>
+          )}
 
           <View className="gap-2">
             <Text className="px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">

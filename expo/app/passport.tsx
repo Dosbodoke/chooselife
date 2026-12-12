@@ -1,9 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { white, wine } from '~/features/passport/artwork';
-import { loadPassport } from '~/features/passport/load';
+import { usePassport } from '~/features/passport/load';
 import { PassportStory } from '~/features/passport/story';
 import { summarize } from '~/features/passport/summary';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   ActivityIndicator,
@@ -26,14 +25,7 @@ export default function Passport() {
   const username = profile?.username;
   const close = () =>
     router.canGoBack() ? router.back() : router.replace('/(tabs)/settings');
-  const query = useQuery({
-    queryKey: ['passport', profile?.id, username, year],
-    enabled: !!username && !demo,
-    queryFn: ({ signal }) => loadPassport(username!, year, signal),
-    staleTime: 0,
-    retry: 1,
-    meta: { authScope: profile?.id },
-  });
+  const query = usePassport({ enabled: !demo });
   const name = demo
     ? 'Marina'
     : profile?.name?.trim().split(/\s+/)[0] ||
@@ -42,6 +34,8 @@ export default function Passport() {
   const data = demo ? previewData(year) : username ? query.data : null;
   const loading = username && query.isPending && !query.isPaused;
   const failed = query.isError || query.isPaused;
+  // Every entry point is hidden without walks; a stale deep link just goes home.
+  if (!data && !loading && !failed) return <Redirect href="/(tabs)/home" />;
   return (
     <>
       <StatusBar style="light" />
@@ -56,35 +50,19 @@ export default function Passport() {
             <ActivityIndicator color={white} />
           ) : (
             <Text style={styles.message}>
-              {failed
-                ? pt
-                  ? 'Não foi possível carregar seus registros.'
-                  : 'Could not load your entries.'
-                : !username
-                  ? pt
-                    ? 'Entre para ver seu passaporte.'
-                    : 'Sign in to view your passport.'
-                  : pt
-                    ? 'Seu primeiro carimbo começa no mapa. Escolha uma highline e registre sua caminhada.'
-                    : 'Your first stamp starts on the map. Choose a highline and log your walk.'}
+              {pt
+                ? 'Não foi possível carregar seus registros.'
+                : 'Could not load your entries.'}
             </Text>
           )}
-          {!loading && username && (
+          {!loading && (
             <Pressable
               accessibilityRole="button"
               style={styles.action}
-              onPress={() =>
-                failed ? void query.refetch() : router.replace('/(tabs)')
-              }
+              onPress={() => void query.refetch()}
             >
               <Text style={styles.actionText}>
-                {failed
-                  ? pt
-                    ? 'Tentar novamente'
-                    : 'Try again'
-                  : pt
-                    ? 'Abrir mapa'
-                    : 'Open map'}
+                {pt ? 'Tentar novamente' : 'Try again'}
               </Text>
             </Pressable>
           )}

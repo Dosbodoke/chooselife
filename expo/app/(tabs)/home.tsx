@@ -1,6 +1,7 @@
 import { useEvents } from '@chooselife/ui';
 import PassportWalkerImage from '~/assets/images/passport-walker.png';
 import SlacCabeMaisImage from '~/assets/images/slac-cabe-mais.png';
+import { usePassport } from '~/features/passport/load';
 import { Link, useRouter } from 'expo-router';
 import { StatusBar, StatusBarStyle } from 'expo-status-bar';
 import { CalendarIcon } from 'lucide-react-native';
@@ -32,6 +33,7 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const isOnline = useOnlineStatus();
+  const hasPassport = !!usePassport().data;
   const [statusBarStyle, setStatusBarStyle] =
     React.useState<StatusBarStyle>('light');
   const scrollY = useSharedValue(0);
@@ -59,22 +61,6 @@ export default function HomeScreen() {
           scrollY={scrollY}
           items={[
             {
-              id: 'passport',
-              eyebrow: t('app.(tabs).home.widget.passport.eyebrow'),
-              title: t('app.(tabs).home.widget.passport.title', {
-                year: new Date().getFullYear(),
-              }),
-              subtitle: t('app.(tabs).home.widget.passport.subtitle'),
-              cta: t('app.(tabs).home.widget.passport.cta'),
-              image: PassportWalkerImage,
-              kind: 'brand',
-              surface: '#8B071F',
-              glow: 'rgba(255, 90, 95, 0.45)',
-              onPress: () => {
-                router.push('/passport');
-              },
-            },
-            {
               id: 'slac',
               eyebrow: t('app.(tabs).home.widget.slac.eyebrow'),
               title: t('app.(tabs).home.widget.slac.title'),
@@ -88,6 +74,26 @@ export default function HomeScreen() {
                 router.navigate('/(tabs)/organizations');
               },
             },
+            ...(hasPassport
+              ? [
+                  {
+                    id: 'passport',
+                    eyebrow: t('app.(tabs).home.widget.passport.eyebrow'),
+                    title: t('app.(tabs).home.widget.passport.title', {
+                      year: new Date().getFullYear(),
+                    }),
+                    subtitle: t('app.(tabs).home.widget.passport.subtitle'),
+                    cta: t('app.(tabs).home.widget.passport.cta'),
+                    image: PassportWalkerImage,
+                    kind: 'brand' as const,
+                    surface: '#8B071F',
+                    glow: 'rgba(255, 90, 95, 0.45)',
+                    onPress: () => {
+                      router.push('/passport');
+                    },
+                  },
+                ]
+              : []),
           ]}
         />
 

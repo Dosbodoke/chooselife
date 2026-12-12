@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+
+import { useAuth } from '~/context/auth';
 import { supabase } from '~/lib/supabase';
 
 import { summarize, type Walk } from './summary';
@@ -27,4 +30,22 @@ export async function loadPassport(
     walks.push(...data);
     if (data.length < size) return summarize(walks, year);
   }
+}
+
+/**
+ * The signed-in user's passport for the current year. `data` is null when
+ * they logged no walks, so callers can hide every way into the passport.
+ */
+export function usePassport({ enabled = true } = {}) {
+  const { profile } = useAuth();
+  const username = profile?.username;
+  const year = new Date().getFullYear();
+  return useQuery({
+    queryKey: ['passport', profile?.id, username, year],
+    enabled: !!username && enabled,
+    queryFn: ({ signal }) => loadPassport(username!, year, signal),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    meta: { authScope: profile?.id },
+  });
 }
