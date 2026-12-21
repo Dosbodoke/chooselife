@@ -102,8 +102,8 @@ The [Expo app-variant pattern](https://docs.expo.dev/build-reference/variants/) 
 | --- | --- | --- | --- | --- |
 | `development` | development, iOS simulator | `com.bodok.chooselife.dev` | Blueprint | development |
 | `development-device` | development, physical device | `com.bodok.chooselife.dev` | Blueprint | development |
-| `preview` | preview, internal distribution | `com.bodok.chooselife.preview` | Blueprint | preview |
-| `testflight` | preview, store distribution | `com.bodok.chooselife.preview` | Blueprint | preview |
+| `preview` | preview, internal distribution | `com.bodok.chooselife.preview` | Orange blueprint | preview |
+| `testflight` | preview, store distribution | `com.bodok.chooselife.preview` | Orange blueprint | preview |
 | `production` | production, store distribution | `com.bodok.chooselife` | Existing production icon | production |
 
 Development, preview, and production can be installed together. Internal preview and TestFlight preview share an identity, so installing one replaces the other. TestFlight preview is a release build, without a development launcher.
@@ -153,7 +153,7 @@ Before the first device build, register the new identifiers with the services th
 
 These variants select build identity and assets, not a separate backend. Keep API and other service values in their appropriate EAS environment. Use the update scripts so `APP_VARIANT` is also present during EAS Update, which does not read build-profile `env` values. If publishing updates directly with `--environment`, configure the matching plaintext `APP_VARIANT` variable in that EAS environment as well.
 
-The approved larger artwork is `assets/icons/blueprint.png`, a 1024 × 1024 opaque PNG. The earlier concept remains saved outside the project and all original production icons remain in place. Android's themed monochrome icon keeps the existing wordmark; the full-color icon uses the blueprint artwork.
+The approved larger artwork is `assets/icons/blueprint.png`, a 1024 × 1024 opaque PNG, used by development builds. Preview builds use `assets/icons/blueprint-preview.png`, the same artwork recolored orange so the two installed apps are easy to tell apart. The earlier concept remains saved outside the project and all original production icons remain in place. Android's themed monochrome icon keeps the existing wordmark; the full-color icon uses the blueprint artwork.
 
 ## Testing
 
