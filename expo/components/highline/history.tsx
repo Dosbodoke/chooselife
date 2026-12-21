@@ -160,6 +160,7 @@ export const HighlineHistory: React.FC<{ highline: Highline }> = ({
         setups={data}
         profiles={profiles}
         highlineLength={highline.length}
+        highlineID={highline.id}
       />
     </Card>
   );

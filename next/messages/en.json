@@ -156,6 +156,18 @@
             "rigPeriod": "Rig period",
             "plannedFor": "Planned for"
           }
+        },
+        "anchors": {
+          "title": "Anchors",
+          "anchor": {
+            "a": "Anchor A",
+            "b": "Anchor B"
+          },
+          "source": "Rig of {date}",
+          "sourceBy": "Rig of {date} · {user}",
+          "empty": "No photo yet",
+          "view": "View photo of {anchor}",
+          "disclaimer": "Historical photos from past rigs. They don't show the anchors' current state — always inspect them yourself."
         }
       },
       "comments": "Comments",

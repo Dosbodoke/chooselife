@@ -156,6 +156,18 @@
             "rigPeriod": "Período de montagem",
             "plannedFor": "Planejado para"
           }
+        },
+        "anchors": {
+          "title": "Ancoragens",
+          "anchor": {
+            "a": "Ancoragem A",
+            "b": "Ancoragem B"
+          },
+          "source": "Montagem de {date}",
+          "sourceBy": "Montagem de {date} · {user}",
+          "empty": "Sem foto ainda",
+          "view": "Ver foto da {anchor}",
+          "disclaimer": "Fotos históricas de montagens anteriores. Elas não mostram o estado atual das ancoragens — sempre inspecione você mesmo."
         }
       },
       "comments": "Comentários",

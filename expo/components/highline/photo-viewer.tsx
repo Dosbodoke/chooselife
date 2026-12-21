@@ -5,6 +5,7 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Pressable,
   StyleSheet,
   TouchableOpacity,
   useWindowDimensions,
@@ -23,9 +24,12 @@ import Animated, {
   withDecay,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+
+import { cn } from '~/lib/utils';
 
 import {
   coverPhotoTransition,
@@ -42,6 +46,11 @@ const DOUBLE_TAP_SCALE = 2.5;
 /** Past either of these, letting go of an unzoomed photo closes the viewer. */
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 800;
+/** Past either of these, letting go of a sideways drag turns the page. */
+const PAGE_DISTANCE_SHARE = 0.2;
+const PAGE_VELOCITY = 500;
+/** Movement before a drag of the unzoomed photo picks paging or dismissal. */
+const DIRECTION_SLOP = 12;
 const CLOSE_BUTTON_SIZE = 44;
 
 const SETTLE = {
@@ -64,36 +73,129 @@ const rubberBand = (value: number, bound: number) => {
   return Math.sign(value) * (bound + overshoot * 0.35);
 };
 
+export type ViewerPhoto = {
+  /** Stable id; also the full image's cache key. */
+  key: string;
+  /** Full-size image, loaded once its page is shown. */
+  uri: string;
+  /** Small image shown until the full one has loaded. */
+  previewUri?: string;
+  /** Names the photo in the page selector and for screen readers. */
+  label?: string;
+  /** Where the photo comes from, shown under it. */
+  caption?: string;
+  note?: string | null;
+  /** Shown under the caption, e.g. that a photo is historical. */
+  footnote?: string;
+  /** Moves this photo between the opening screen and the viewer. */
+  sharedTransitionTag?: string;
+};
+
+type PageStatus = 'loading' | 'loaded' | 'error';
+
 /**
- * Full-screen photo with the whole image fitted (never cropped). Pinch or
- * double-tap to zoom, drag to look around while zoomed, and drag the unzoomed
- * photo up or down to close. A single tap hides the controls.
+ * One photo's frame. Zoom and dismissal apply only while it is the current
+ * page; every other page is told so explicitly, since a view keeps the last
+ * transform an animated style gave it once that style is gone.
+ */
+function PageFrame({
+  index,
+  page,
+  scale,
+  translateX,
+  translateY,
+  dismissY,
+  dismissProgress,
+  reducedMotion,
+  label,
+  size,
+  children,
+}: {
+  index: number;
+  page: SharedValue<number>;
+  scale: SharedValue<number>;
+  translateX: SharedValue<number>;
+  translateY: SharedValue<number>;
+  dismissY: SharedValue<number>;
+  dismissProgress: (y: number) => number;
+  reducedMotion: boolean;
+  label: string | undefined;
+  size: { width: number; height: number };
+  children: React.ReactNode;
+}) {
+  const style = useAnimatedStyle(() => {
+    if (page.get() !== index) {
+      return {
+        transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
+      };
+    }
+    return {
+      transform: [
+        { translateX: translateX.get() },
+        { translateY: translateY.get() + dismissY.get() },
+        {
+          scale:
+            scale.get() *
+            (reducedMotion
+              ? 1
+              : interpolate(
+                  dismissProgress(dismissY.get()),
+                  [0, 1],
+                  [1, 0.85],
+                )),
+        },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={label}
+      style={[{ width: size.width, height: size.height }, style]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * Full-screen photos with each one fitted (never cropped). Swipe sideways
+ * between photos, pinch or double-tap to zoom, drag to look around while
+ * zoomed, and drag the unzoomed photo up or down to close. A single tap
+ * hides the controls.
  *
  * Every transform lives in shared values, so gestures never re-render React.
  *
- * With `sharedTransitionTag`, the photo itself moves between the screen that
- * opened it and the viewer. Gestures transform its parent, so the two never
- * fight over the same view.
+ * A photo's `sharedTransitionTag` moves it between the screen that opened it
+ * and the viewer, as long as it is still the photo on screen. Gestures
+ * transform its parent, so the two never fight over the same view.
  */
 export const PhotoViewer: React.FC<{
-  uri: string;
-  cacheKey?: string;
+  photos: ViewerPhoto[];
+  initialIndex?: number;
   title?: string;
-  sharedTransitionTag?: string;
   onClose: () => void;
-}> = ({ uri, cacheKey, title, sharedTransitionTag, onClose }) => {
+}> = ({ photos, initialIndex = 0, title, onClose }) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
-  // Known up front when the opening screen already showed this photo, so it
+  const count = photos.length;
+  const startIndex = clamp(initialIndex, 0, Math.max(0, count - 1));
+
+  const [index, setIndex] = useState(startIndex);
+  // Full images load only once their page is shown.
+  const [shownPages, setShownPages] = useState(() => new Set([startIndex]));
+  // Known up front when the opening screen already showed the photo, so it
   // mounts at the size the shared transition lands on.
-  const [aspectRatio, setAspectRatio] = useState(() =>
-    knownAspectRatio(cacheKey),
+  const [aspectRatios, setAspectRatios] = useState<
+    Record<string, number | null>
+  >(() =>
+    Object.fromEntries(photos.map((p) => [p.key, knownAspectRatio(p.key)])),
   );
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
-    'loading',
-  );
+  const [statuses, setStatuses] = useState<Record<string, PageStatus>>({});
   const [chromeVisible, setChromeVisible] = useState(true);
 
   // The close button, a swipe and the escape gesture can race each other;
@@ -109,13 +211,19 @@ export const PhotoViewer: React.FC<{
     onClose();
   };
 
-  // Size of the photo when fitted inside the screen at scale 1.
-  const fitted =
-    aspectRatio === null
+  /** Size of a photo when fitted inside the screen at scale 1. */
+  const fittedSize = (aspectRatio: number | null | undefined) =>
+    !aspectRatio
       ? { width, height }
       : width / height > aspectRatio
         ? { width: height * aspectRatio, height }
         : { width, height: width / aspectRatio };
+
+  const current = photos[index];
+  const fitted = fittedSize(aspectRatios[current.key]);
+  // Only the photo that opened the viewer flies back to where it came from.
+  const transitionTag =
+    index === startIndex ? current.sharedTransitionTag : undefined;
 
   const scale = useSharedValue(1);
   const translateX = useSharedValue(0);
@@ -131,10 +239,29 @@ export const PhotoViewer: React.FC<{
     focalX: 0,
     focalY: 0,
   });
-  const panMode = useSharedValue<'pan' | 'dismiss'>('dismiss');
+  const panMode = useSharedValue<'pending' | 'pan' | 'dismiss' | 'page'>(
+    'dismiss',
+  );
   const panStart = useSharedValue({ x: 0, y: 0, dismissY: 0 });
+  const page = useSharedValue(startIndex);
+  /** Horizontal offset of the row of photos; -page * width at rest. */
+  const stripX = useSharedValue(-startIndex * width);
 
   const toggleChrome = () => setChromeVisible((visible) => !visible);
+
+  const showPage = (next: number) => {
+    setIndex(next);
+    setShownPages((pages) =>
+      pages.has(next) ? pages : new Set(pages).add(next),
+    );
+  };
+
+  // Keep the row aligned when the window resizes (rotation, split view).
+  const [laidOutWidth, setLaidOutWidth] = useState(width);
+  if (laidOutWidth !== width) {
+    setLaidOutWidth(width);
+    stripX.set(-page.get() * width);
+  }
 
   /** How far the photo can move from center before showing past its edge. */
   const bounds = (s: number) => {
@@ -160,6 +287,20 @@ export const PhotoViewer: React.FC<{
     cancelAnimation(translateX);
     cancelAnimation(translateY);
     cancelAnimation(dismissY);
+    cancelAnimation(stripX);
+  };
+
+  /** Turn to `target` (or back to the current page) at the given speed. */
+  const goToPage = (target: number, velocity = 0) => {
+    'worklet';
+    stripX.set(withSpring(-target * width, { ...SETTLE, velocity }));
+    if (target !== page.get()) {
+      page.set(target);
+      scale.set(1);
+      translateX.set(0);
+      translateY.set(0);
+      scheduleOnRN(showPage, target);
+    }
   };
 
   const pinch = Gesture.Pinch()
@@ -167,10 +308,11 @@ export const PhotoViewer: React.FC<{
       if (dismissing.get()) return;
       stopMotion();
       pinching.set(true);
-      // A pinch takes over a drag that was heading for dismissal.
-      if (panMode.get() === 'dismiss') {
+      // A pinch takes over a drag that was heading for dismissal or paging.
+      if (panMode.get() !== 'pan') {
         panMode.set('pan');
         dismissY.set(withSpring(0, SETTLE));
+        stripX.set(withSpring(-page.get() * width, SETTLE));
       }
       pinchStart.set({
         scale: scale.get(),
@@ -200,7 +342,8 @@ export const PhotoViewer: React.FC<{
     .onStart(() => {
       if (dismissing.get() || pinching.get()) return;
       stopMotion();
-      panMode.set(scale.get() > 1.01 || pinching.get() ? 'pan' : 'dismiss');
+      // Zoomed in, a drag looks around; otherwise its direction decides.
+      panMode.set(scale.get() > 1.01 ? 'pan' : 'pending');
       // Start from wherever an interrupted animation left things.
       panStart.set({
         x: translateX.get(),
@@ -211,8 +354,21 @@ export const PhotoViewer: React.FC<{
     .onUpdate((e) => {
       if (dismissing.get() || pinching.get()) return;
       const start = panStart.get();
+      if (panMode.get() === 'pending') {
+        const dx = Math.abs(e.translationX);
+        const dy = Math.abs(e.translationY);
+        if (Math.max(dx, dy) < DIRECTION_SLOP) return;
+        panMode.set(dx > dy && count > 1 ? 'page' : 'dismiss');
+      }
       if (panMode.get() === 'dismiss') {
         dismissY.set(start.dismissY + e.translationY);
+        return;
+      }
+      if (panMode.get() === 'page') {
+        const atEdge =
+          (page.get() === 0 && e.translationX > 0) ||
+          (page.get() === count - 1 && e.translationX < 0);
+        stripX.set(-page.get() * width + e.translationX * (atEdge ? 0.35 : 1));
         return;
       }
       const b = bounds(scale.get());
@@ -221,7 +377,19 @@ export const PhotoViewer: React.FC<{
     })
     .onEnd((e, success) => {
       if (!success || dismissing.get() || pinching.get()) return;
-      if (panMode.get() === 'dismiss') {
+      const mode = panMode.get();
+      if (mode === 'pending') return;
+      if (mode === 'page') {
+        const turned =
+          Math.abs(e.translationX) > width * PAGE_DISTANCE_SHARE ||
+          Math.abs(e.velocityX) > PAGE_VELOCITY;
+        const direction = turned
+          ? -Math.sign(e.translationX || e.velocityX)
+          : 0;
+        goToPage(clamp(page.get() + direction, 0, count - 1), e.velocityX);
+        return;
+      }
+      if (mode === 'dismiss') {
         const y = dismissY.get();
         const flung =
           Math.abs(y) > 20 &&
@@ -231,7 +399,7 @@ export const PhotoViewer: React.FC<{
           dismissing.set(true);
           // The shared transition carries the photo back from where the
           // finger left it.
-          if (sharedTransitionTag && !reducedMotion) {
+          if (transitionTag && !reducedMotion) {
             scheduleOnRN(close);
             return;
           }
@@ -285,6 +453,7 @@ export const PhotoViewer: React.FC<{
     .onFinalize((_e, success) => {
       if (!success && !pinching.get() && !dismissing.get()) {
         dismissY.set(withSpring(0, SNAP_BACK));
+        stripX.set(withSpring(-page.get() * width, SNAP_BACK));
         settle();
       }
     });
@@ -331,18 +500,8 @@ export const PhotoViewer: React.FC<{
     opacity: 1 - dismissProgress(dismissY.get()),
   }));
 
-  const photoStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.get() },
-      { translateY: translateY.get() + dismissY.get() },
-      {
-        scale:
-          scale.get() *
-          (reducedMotion
-            ? 1
-            : interpolate(dismissProgress(dismissY.get()), [0, 1], [1, 0.85])),
-      },
-    ],
+  const stripStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: stripX.get() }],
   }));
 
   const chromeStyle = useAnimatedStyle(() => ({
@@ -353,6 +512,25 @@ export const PhotoViewer: React.FC<{
       'clamp',
     ),
   }));
+
+  /** A tap on the page selector: jump straight to that photo, unzoomed. */
+  const selectPage = (target: number) => {
+    if (target === index) return;
+    cancelAnimation(stripX);
+    stripX.set(withSpring(-target * width, SETTLE));
+    page.set(target);
+    scale.set(1);
+    translateX.set(0);
+    translateY.set(0);
+    showPage(target);
+  };
+
+  const hasCaption = !!(
+    current.caption ||
+    current.note ||
+    current.footnote ||
+    count > 1
+  );
 
   return (
     <View
@@ -376,50 +554,102 @@ export const PhotoViewer: React.FC<{
       />
 
       <GestureDetector gesture={gesture}>
-        <View className="flex-1 items-center justify-center">
-          {status === 'error' ? (
-            <View className="items-center gap-3 px-8">
-              <Icon as={ImageOffIcon} className="size-10 text-white/70" />
-              <Text className="text-center text-base text-white/70">
-                {t('app.highline.photo.error')}
-              </Text>
-            </View>
-          ) : (
-            <Animated.View
-              accessible
-              accessibilityRole="image"
-              accessibilityLabel={
-                title
-                  ? t('app.highline.photo.label', { name: title })
-                  : undefined
-              }
-              style={[
-                { width: fitted.width, height: fitted.height },
-                photoStyle,
-              ]}
-            >
-              <AnimatedImage
-                ref={imageRef}
-                sharedTransitionTag={sharedTransitionTag}
-                sharedTransitionStyle={coverPhotoTransition}
-                source={{ uri, cacheKey }}
-                cachePolicy="memory-disk"
-                allowDownscaling={false}
-                // The fitted frame has the photo's own aspect ratio, so cover
-                // shows all of it and matches the cover photo while moving.
-                contentFit={aspectRatio === null ? 'contain' : 'cover'}
-                style={{ width: '100%', height: '100%' }}
-                onLoad={(e) => {
-                  setAspectRatio(e.source.width / e.source.height);
-                  setStatus('loaded');
-                }}
-                onError={() => setStatus('error')}
-              />
-            </Animated.View>
-          )}
-          {status === 'loading' && (
-            <ActivityIndicator color="#fff" style={StyleSheet.absoluteFill} />
-          )}
+        <View className="flex-1 overflow-hidden">
+          <Animated.View
+            style={[
+              { flexDirection: 'row', width: width * count, height },
+              stripStyle,
+            ]}
+          >
+            {photos.map((photo, i) => {
+              const isCurrent = i === index;
+              const size = fittedSize(aspectRatios[photo.key]);
+              const status = statuses[photo.key] ?? 'loading';
+              const showFull = shownPages.has(i) || !photo.previewUri;
+              const setStatus = (next: PageStatus) =>
+                setStatuses((all) => ({ ...all, [photo.key]: next }));
+              return (
+                <View
+                  key={photo.key}
+                  style={{ width, height }}
+                  className="items-center justify-center"
+                >
+                  {status === 'error' ? (
+                    <View className="items-center gap-3 px-8">
+                      <Icon
+                        as={ImageOffIcon}
+                        className="size-10 text-white/70"
+                      />
+                      <Text className="text-center text-base text-white/70">
+                        {t('app.highline.photo.error')}
+                      </Text>
+                    </View>
+                  ) : (
+                    <PageFrame
+                      index={i}
+                      page={page}
+                      scale={scale}
+                      translateX={translateX}
+                      translateY={translateY}
+                      dismissY={dismissY}
+                      dismissProgress={dismissProgress}
+                      reducedMotion={reducedMotion}
+                      label={
+                        photo.label ??
+                        (title
+                          ? t('app.highline.photo.label', { name: title })
+                          : undefined)
+                      }
+                      size={size}
+                    >
+                      <AnimatedImage
+                        ref={isCurrent ? imageRef : undefined}
+                        sharedTransitionTag={
+                          isCurrent ? transitionTag : undefined
+                        }
+                        sharedTransitionStyle={coverPhotoTransition}
+                        source={
+                          showFull
+                            ? { uri: photo.uri, cacheKey: photo.key }
+                            : { uri: photo.previewUri }
+                        }
+                        placeholder={
+                          showFull && photo.previewUri
+                            ? { uri: photo.previewUri }
+                            : undefined
+                        }
+                        cachePolicy="memory-disk"
+                        allowDownscaling={false}
+                        // The fitted frame has the photo's own aspect ratio,
+                        // so cover shows all of it and matches the cover
+                        // photo while moving.
+                        contentFit={
+                          aspectRatios[photo.key] ? 'cover' : 'contain'
+                        }
+                        style={{ width: '100%', height: '100%' }}
+                        onLoad={(e) => {
+                          const ratio = e.source.width / e.source.height;
+                          setAspectRatios((all) =>
+                            all[photo.key] === ratio
+                              ? all
+                              : { ...all, [photo.key]: ratio },
+                          );
+                          setStatus('loaded');
+                        }}
+                        onError={() => setStatus('error')}
+                      />
+                    </PageFrame>
+                  )}
+                  {status === 'loading' && (
+                    <ActivityIndicator
+                      color="#fff"
+                      style={StyleSheet.absoluteFill}
+                    />
+                  )}
+                </View>
+              );
+            })}
+          </Animated.View>
         </View>
       </GestureDetector>
 
@@ -459,6 +689,65 @@ export const PhotoViewer: React.FC<{
             >
               {title}
             </Text>
+          ) : null}
+        </Animated.View>
+      )}
+
+      {chromeVisible && hasCaption && (
+        <Animated.View
+          pointerEvents="box-none"
+          className="absolute bottom-0 left-0 right-0 gap-3 bg-black/55 pt-3"
+          style={[
+            {
+              paddingBottom: insets.bottom + 12,
+              paddingLeft: insets.left + 16,
+              paddingRight: insets.right + 16,
+            },
+            chromeStyle,
+          ]}
+        >
+          {count > 1 ? (
+            <View accessibilityRole="tablist" className="flex-row gap-2">
+              {photos.map((photo, i) => (
+                <Pressable
+                  key={photo.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: i === index }}
+                  onPress={() => selectPage(i)}
+                  hitSlop={6}
+                  className={cn(
+                    'rounded-full px-3 py-1.5',
+                    i === index ? 'bg-white' : 'bg-white/15',
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      'text-sm font-semibold',
+                      i === index ? 'text-zinc-900' : 'text-white',
+                    )}
+                  >
+                    {photo.label ?? String(i + 1)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {current.caption || current.note || current.footnote ? (
+            <View className="gap-1">
+              {current.caption ? (
+                <Text className="text-sm font-medium text-white">
+                  {current.caption}
+                </Text>
+              ) : null}
+              {current.note ? (
+                <Text className="text-sm text-white/90">{current.note}</Text>
+              ) : null}
+              {current.footnote ? (
+                <Text className="text-xs text-white/70">
+                  {current.footnote}
+                </Text>
+              ) : null}
+            </View>
           ) : null}
         </Animated.View>
       )}

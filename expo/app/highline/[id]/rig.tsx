@@ -13,7 +13,13 @@ import {
 import React, { useMemo, useState } from 'react';
 import { Controller, type SubmitHandler } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, {
   FadeInDown,
@@ -41,6 +47,7 @@ import { TablesInsert } from '~/utils/database.types';
 import { requestReview } from '~/utils/request-review';
 
 import SuccessAnimation from '~/components/animations/success-animation';
+import { AnchorPhotoEditor } from '~/components/highline/anchor-photos/anchor-photo-editor';
 import { OnboardHeader, OnboardNavigator } from '~/components/onboard';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent } from '~/components/ui/card';
@@ -77,7 +84,7 @@ export const HighlineSetup: React.FC = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const { profile } = useAuth();
+  const { session } = useAuth();
   const { form } = useRiggingForm();
   const {
     latestSetup,
@@ -189,6 +196,7 @@ export const HighlineSetup: React.FC = () => {
   const mutation = useMutation({
     mutationFn: async (data: RigSchema & { rigType: RigType }) => {
       let setupID: number;
+      let riggers: string[];
       const isRiggingNow = data.rigType === 'immediate';
 
       // Check if highline has a planned rig setup
@@ -220,6 +228,7 @@ export const HighlineSetup: React.FC = () => {
             rigSetupError?.message || 'Failed to update rig setup',
           );
         }
+        riggers = rigSetupData.riggers;
       } else {
         const { data: rigSetupData, error: rigSetupError } = await supabase
           .from('rig_setup')
@@ -227,7 +236,8 @@ export const HighlineSetup: React.FC = () => {
             highline_id: highlineID,
             is_rigged: isRiggingNow,
             rig_date: data.rigDate.toISOString(),
-            riggers: profile?.id ? [profile.id] : [],
+            // The database only accepts the signed-in user as first rigger.
+            riggers: session?.user.id ? [session.user.id] : [],
             unrigged_at: null,
           })
           .select()
@@ -240,6 +250,7 @@ export const HighlineSetup: React.FC = () => {
         }
 
         setupID = rigSetupData.id;
+        riggers = rigSetupData.riggers;
       }
 
       // Prepare webbing rows for insertion into `rig_setup_webbing`
@@ -279,7 +290,13 @@ export const HighlineSetup: React.FC = () => {
         throw new Error(webbingError.message);
       }
 
-      return { setupID, webbings: webbingData, isRigged: isRiggingNow };
+      return {
+        setupID,
+        webbings: webbingData,
+        isRigged: isRiggingNow,
+        rigDate: data.rigDate.toISOString(),
+        riggers,
+      };
     },
     onSuccess: async () => {
       queryClient.invalidateQueries({
@@ -296,6 +313,71 @@ export const HighlineSetup: React.FC = () => {
   const handleSave: SubmitHandler<RigSchema> = async (data) => {
     await mutation.mutateAsync({ ...data, rigType });
   };
+
+  if (mutation.isSuccess && mutation.data.isRigged) {
+    // The rig is saved; anchor photos are optional and saved separately, so
+    // a failed photo never undoes the rig and can be retried here or later
+    // from the rig history.
+    return (
+      <ScrollView
+        contentContainerClassName="gap-6 px-6"
+        contentContainerStyle={{
+          paddingTop: insets.top + 24,
+          paddingBottom: insets.bottom + 24,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="items-center gap-2">
+          <Text variant="h1" className="text-center">
+            {t('app.highline.rig.success.rigged.title')}
+          </Text>
+          <Text className="text-center text-xl">
+            {t('app.highline.rig.success.rigged.subtitle')}
+          </Text>
+        </View>
+        <View className="h-32 items-center justify-center">
+          <SuccessAnimation />
+        </View>
+        <Text className="text-center">
+          {t('app.highline.rig.success.rigged.message')}
+        </Text>
+        <Card>
+          <CardContent className="gap-4 p-4">
+            <View className="gap-1">
+              <Text className="text-lg font-semibold">
+                {t('app.highline.rig.success.anchors.title')}
+              </Text>
+              <Text variant="muted">
+                {t('app.highline.rig.success.anchors.description')}
+              </Text>
+            </View>
+            <AnchorPhotoEditor
+              highlineID={highline.id}
+              setup={{
+                id: mutation.data.setupID,
+                rig_date: mutation.data.rigDate,
+                riggers: mutation.data.riggers,
+                is_rigged: true,
+                unrigged_at: null,
+              }}
+            />
+          </CardContent>
+        </Card>
+        <Link
+          href={{
+            pathname: '/highline/[id]',
+            params: { id: highline.id },
+          }}
+          replace
+          asChild
+        >
+          <Button>
+            <Text>{t('app.highline.rig.success.button')}</Text>
+          </Button>
+        </Link>
+      </ScrollView>
+    );
+  }
 
   if (mutation.isSuccess) {
     const isRigged = mutation.data?.isRigged;
