@@ -12,7 +12,10 @@ const version = "1.9.8";
 const applicationId = isProduction
   ? "com.bodok.chooselife"
   : `com.bodok.chooselife.${isDevelopment ? "dev" : "preview"}`;
-const blueprintIcon = "./assets/icons/blueprint.png";
+// Development keeps the blue blueprint; preview uses the orange one.
+const blueprintIcon = isDevelopment
+  ? "./assets/icons/blueprint.png"
+  : "./assets/icons/blueprint-preview.png";
 const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ??
   (isProduction
@@ -92,7 +95,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ? "./assets/icons/adaptive-icon.png"
         : blueprintIcon,
       monochromeImage: "./assets/icons/adaptive-icon.png",
-      backgroundColor: isProduction ? "#ffffff" : "#0066ff",
+      backgroundColor: isProduction
+        ? "#ffffff"
+        : isDevelopment
+          ? "#0066ff"
+          : "#d45e26",
     },
     permissions: [
       "android.permission.ACCESS_COARSE_LOCATION",
