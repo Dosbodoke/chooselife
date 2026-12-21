@@ -357,6 +357,12 @@
             "title": "SLAC",
             "subtitle": "Meet the Slackliners Associados do Cerrado",
             "cta": "Learn more"
+          },
+          "passport": {
+            "eyebrow": "Year in review",
+            "title": "Passport {{year}}",
+            "subtitle": "Your year on the line: stamps, meters and the lines that stuck",
+            "cta": "Open passport"
           }
         }
       },
@@ -643,6 +649,9 @@
         "monthly": "Monthly",
         "annual": "Annual"
       }
+    },
+    "passport": {
+      "title": "Passport"
     }
   },
   "components": {
