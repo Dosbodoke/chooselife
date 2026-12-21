@@ -1,0 +1,38 @@
+{
+  "fps": 12,
+  "frames": 360,
+  "durationSeconds": 30.0,
+  "ropeLength": 45.49989197672358,
+  "radius": 0.118,
+  "minimumNonlocalCenterlineClearance": 0.28999981405439773,
+  "style": "Alpine braid",
+  "reviewStatus": "Instructor review pending",
+  "representation": "Choreographed constant-length rope following a prescribed path; schematic tie-in points; loose final inspection pose, no load simulation",
+  "chapters": [
+    {
+      "start": 0,
+      "end": 7.4,
+      "key": "loop"
+    },
+    {
+      "start": 7.4,
+      "end": 11.4,
+      "key": "thread"
+    },
+    {
+      "start": 11.4,
+      "end": 16.9,
+      "key": "attachment"
+    },
+    {
+      "start": 16.9,
+      "end": 26.9,
+      "key": "retrace"
+    },
+    {
+      "start": 26.9,
+      "end": 30,
+      "key": "inspect"
+    }
+  ]
+}
