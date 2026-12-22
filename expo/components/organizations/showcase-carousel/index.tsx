@@ -1,5 +1,6 @@
 import { AnimatedLegendList } from '@legendapp/list/reanimated';
 import * as Haptics from 'expo-haptics';
+import { useCallback } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedReaction,
@@ -121,11 +122,15 @@ export function Carousel({
     [currentIndex],
   );
 
+  const getSlideSize = useCallback(() => height, [height]);
+
   return (
     <>
       <AnimatedLegendList
         data={carouselData}
         keyExtractor={(_, index) => String(index)}
+        estimatedItemSize={height}
+        getFixedItemSize={getSlideSize}
         snapToInterval={height}
         decelerationRate="fast"
         renderItem={({ item, index }) => (

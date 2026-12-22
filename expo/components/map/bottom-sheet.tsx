@@ -3,6 +3,7 @@ import BottomSheet, {
   useBottomSheetScrollableCreator,
 } from '@gorhom/bottom-sheet';
 import { LegendList } from '@legendapp/list/react-native';
+import { synchronousScroll } from '@legendapp/list-synchronous-scroll';
 import { useMapStore } from '~/store/map-store';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -338,6 +339,7 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
               maintainVisibleContentPosition={false}
               style={listStyle}
               renderScrollComponent={BottomSheetScrollView}
+              synchronous={synchronousScroll}
               keyboardShouldPersistTaps="always"
               recycleItems
             />

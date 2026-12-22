@@ -28,6 +28,13 @@
         "APP_VARIANT": "preview"
       }
     },
+    "preview-prod": {
+      "extends": "preview",
+      "environment": "production",
+      "env": {
+        "APP_VARIANT": "preview"
+      }
+    },
     "development-device": {
       "extends": "development",
       "ios": {

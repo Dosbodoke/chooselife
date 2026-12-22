@@ -125,6 +125,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-status-bar",
     "expo-image",
     "expo-sharing",
+    "@legendapp/list-synchronous-scroll",
     "./plugins/with-map-app-queries.cjs",
     "expo-apple-authentication",
     "expo-sqlite",
