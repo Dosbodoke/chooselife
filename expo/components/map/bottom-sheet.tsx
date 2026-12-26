@@ -3,6 +3,7 @@ import BottomSheet, {
   useBottomSheetScrollableCreator,
 } from '@gorhom/bottom-sheet';
 import { LegendList } from '@legendapp/list/react-native';
+import { synchronousScroll } from '@legendapp/list-synchronous-scroll';
 import { useMapStore } from '~/store/map-store';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -46,13 +47,22 @@ import {
 const LISTING_ITEM_HEIGHT = 204;
 
 // Keep the final card above the floating map control (80dp above the tab bar).
+// Rendered as a trailing spacer row rather than contentContainerStyle.paddingBottom:
+// gorhom's useBottomSheetContentContainerStyle spreads Legend List's 3-element
+// contentContainerStyle into 2-arg StyleSheet.compose (dropping Legend List's
+// paddingBottom reset), and rendering the clearance as a real fixed-size row
+// ensures native synchronous-scroll coverage reaches past the final card on
+// both iOS and Android.
 const LISTINGS_BOTTOM_PADDING = 144;
+
+const BOTTOM_SPACER_KEY = '__listings-bottom-spacer__';
 
 const SHEET_RADIUS = 24;
 
 // Stable identities: LegendList caches layout per key, and BottomSheetScrollView
 // is memoized, so re-created prop objects would throw both away on each render.
 const listingItemStyle = { height: LISTING_ITEM_HEIGHT } as const;
+const listContentContainerStyle = { paddingHorizontal: 16 } as const;
 
 // Keep shadow on the leaf background surface (no children, no overflow:hidden)
 // rather than on BottomSheet's clipping body so Core Animation never allocates
@@ -64,19 +74,53 @@ const SHEET_BACKGROUND_STYLE = {
 } as const;
 
 type NearbyHighlineItem = {
+  type: 'highline';
   highline: Highline;
   distanceLabel: string | null;
   statusLabel: string;
 };
 
-const keyExtractor = (item: NearbyHighlineItem) => item.highline.id;
+type ListingSpacerItem = {
+  type: 'spacer';
+  height: number;
+};
 
-const getListingItemSize = () => LISTING_ITEM_HEIGHT;
+type ListingRow = NearbyHighlineItem | ListingSpacerItem;
 
-const itemsAreEqual = (prev: NearbyHighlineItem, next: NearbyHighlineItem) =>
-  prev.highline === next.highline &&
-  prev.distanceLabel === next.distanceLabel &&
-  prev.statusLabel === next.statusLabel;
+const keyExtractor = (item: ListingRow) =>
+  item.type === 'spacer' ? BOTTOM_SPACER_KEY : item.highline.id;
+
+const getListingItemType = (item: ListingRow) => item.type;
+
+const getListingItemSize = (item: ListingRow) =>
+  item.type === 'spacer' ? item.height : LISTING_ITEM_HEIGHT;
+
+const itemsAreEqual = (prev: ListingRow, next: ListingRow) => {
+  if (prev.type !== next.type) return false;
+  if (prev.type === 'spacer' && next.type === 'spacer') {
+    return prev.height === next.height;
+  }
+  if (prev.type === 'highline' && next.type === 'highline') {
+    return (
+      prev.highline === next.highline &&
+      prev.distanceLabel === next.distanceLabel &&
+      prev.statusLabel === next.statusLabel
+    );
+  }
+  return false;
+};
+
+const ListingBottomSpacer: React.FC<{ height: number }> = React.memo(
+  ({ height }) => (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ height }}
+    />
+  ),
+);
+ListingBottomSpacer.displayName = 'ListingBottomSpacer';
 
 const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
   React.memo(({ onHighlineOpen }) => {
@@ -172,6 +216,7 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
         !Number.isFinite(originLatitude)
       ) {
         return highlines.map((highline) => ({
+          type: 'highline' as const,
           highline,
           distanceLabel: null,
           statusLabel: statusLabels[highline.status as RigStatuses] ?? '',
@@ -224,6 +269,7 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
       });
 
       return scoredHighlines.map(({ highline, distanceLabel, statusLabel }) => ({
+        type: 'highline' as const,
         highline,
         distanceLabel,
         statusLabel,
@@ -263,13 +309,15 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
       () => ({ width: windowWidth, height: listHeight }),
       [listHeight, windowWidth],
     );
-    const listContentContainerStyle = useMemo(
-      () => ({
-        paddingHorizontal: 16,
-        paddingBottom: LISTINGS_BOTTOM_PADDING + tabBarHeight,
-      }),
-      [tabBarHeight],
-    );
+    const bottomSpacerHeight = LISTINGS_BOTTOM_PADDING + tabBarHeight;
+    const listData = useMemo<ListingRow[]>(() => {
+      if (nearbyHighlines.length === 0) return [];
+      return [
+        ...nearbyHighlines,
+        { type: 'spacer', height: bottomSpacerHeight },
+      ];
+    }, [bottomSpacerHeight, nearbyHighlines]);
+
     const containerStyle = useMemo(() => ({ marginTop: top }), [top]);
     const mapToggleWrapperStyle = useMemo(
       () =>
@@ -288,18 +336,24 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
     }, []);
 
     const renderItem = useCallback(
-      ({ item }: { item: NearbyHighlineItem }) => (
-        <View style={listingItemStyle}>
-          <HighlineCard
-            item={item.highline}
-            distanceLabel={item.distanceLabel}
-            statusLabel={item.statusLabel}
-            animateMount={false}
-            onOpenId={handleOpenHighline}
-            onToggleFavorite={handleToggleFavorite}
-          />
-        </View>
-      ),
+      ({ item }: { item: ListingRow }) => {
+        if (item.type === 'spacer') {
+          return <ListingBottomSpacer height={item.height} />;
+        }
+
+        return (
+          <View style={listingItemStyle}>
+            <HighlineCard
+              item={item.highline}
+              distanceLabel={item.distanceLabel}
+              statusLabel={item.statusLabel}
+              animateMount={false}
+              onOpenId={handleOpenHighline}
+              onToggleFavorite={handleToggleFavorite}
+            />
+          </View>
+        );
+      },
       [handleOpenHighline, handleToggleFavorite],
     );
 
@@ -324,11 +378,12 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
         containerStyle={containerStyle}
       >
         <View style={listStyle}>
-          {nearbyHighlines.length > 0 ? (
+          {listData.length > 0 ? (
             <LegendList
-              data={nearbyHighlines}
+              data={listData}
               renderItem={renderItem}
               keyExtractor={keyExtractor}
+              getItemType={getListingItemType}
               itemsAreEqual={itemsAreEqual}
               contentContainerStyle={listContentContainerStyle}
               estimatedItemSize={LISTING_ITEM_HEIGHT}
@@ -338,6 +393,7 @@ const ListingsBottomSheet: React.FC<{ onHighlineOpen?: () => void }> =
               maintainVisibleContentPosition={false}
               style={listStyle}
               renderScrollComponent={BottomSheetScrollView}
+              synchronous={synchronousScroll}
               keyboardShouldPersistTaps="always"
               recycleItems
             />
