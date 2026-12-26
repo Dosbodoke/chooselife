@@ -124,6 +124,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     "expo-status-bar",
     "expo-image",
+    "expo-video",
     "expo-sharing",
     "@legendapp/list-synchronous-scroll",
     "./plugins/with-synchronous-scroll-monorepo.cjs",
