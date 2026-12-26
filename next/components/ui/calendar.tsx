@@ -14,6 +14,10 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+type OptionElement = React.ReactElement<
+  React.ComponentProps<typeof SelectItem>
+>;
+
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
 function Calendar({
@@ -85,8 +89,8 @@ function Calendar({
         day_hidden: "invisible",
       }}
       components={{
-        IconLeft: ({ ...props }) => <ChevronLeftIcon className="h-4 w-4" />,
-        IconRight: ({ ...props }) => <ChevronRightIcon className="h-4 w-4" />,
+        IconLeft: () => <ChevronLeftIcon className="h-4 w-4" />,
+        IconRight: () => <ChevronRightIcon className="h-4 w-4" />,
         Dropdown: ({ ...props }) => (
           <Select
             {...props}
@@ -111,10 +115,10 @@ function Calendar({
               {props.children &&
                 React.Children.map(props.children, (child) => (
                   <SelectItem
-                    value={(child as React.ReactElement<any>)?.props?.value}
+                    value={(child as OptionElement)?.props?.value}
                     className="min-w-[var(--radix-popper-anchor-width)]"
                   >
-                    {(child as React.ReactElement<any>)?.props?.children}
+                    {(child as OptionElement)?.props?.children}
                   </SelectItem>
                 ))}
             </SelectContent>

@@ -56,7 +56,6 @@ const userPickerVariants = cva(
 interface UserPickerProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof userPickerVariants> {
-  asChild?: boolean;
   defaultValue?: string[];
   disabled?: boolean;
   placeholder: string;
@@ -70,7 +69,6 @@ interface UserPickerProps
 export const UserPicker: React.FC<UserPickerProps> = ({
   className,
   variant,
-  asChild = false,
   defaultValue = [],
   onValueChange,
   disabled,

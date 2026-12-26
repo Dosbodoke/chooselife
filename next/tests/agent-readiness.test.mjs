@@ -33,7 +33,10 @@ function hasVaryHeader(response, value) {
 }
 
 before(async () => {
-  server = spawn("pnpm", ["start"], {
+  // Run Next directly: killing a package-manager wrapper leaves the server
+  // alive, and the test process then never exits.
+  const nextBin = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
+  server = spawn(process.execPath, [nextBin, "start"], {
     cwd: nextDirectory,
     env: {
       ...process.env,

@@ -3,11 +3,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
-import {
-  HIGHLINE_BEGINNER_GUIDE_CONTENT_DISPOSITION,
-  HIGHLINE_BEGINNER_GUIDE_CONTENT_TYPE,
-  resolveHighlineBeginnerAccess,
-} from "@/lib/courses/highline-beginner-access";
+import { resolveHighlineBeginnerAccess } from "@/lib/courses/highline-beginner-access";
 import { r2Client } from "@/lib/storage/r2.server";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };

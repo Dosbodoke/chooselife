@@ -5,7 +5,6 @@
   "types": "./src/index.ts",
   "license": "MIT",
   "scripts": {
-    "lint": "eslint .",
     "type-check": "tsc --noEmit",
     "test": "jest"
   },

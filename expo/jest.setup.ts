@@ -1,5 +1,4 @@
 // Define React Native globals
-declare let __DEV__: boolean;
 (globalThis as Record<string, unknown>).__DEV__ = true;
 
 // Mock expo-sqlite/kv-store (AsyncStorage)
