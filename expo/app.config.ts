@@ -8,7 +8,7 @@ if (!["development", "preview", "production"].includes(appVariant)) {
 }
 const isDevelopment = appVariant === "development";
 const isProduction = appVariant === "production";
-const version = "1.9.8";
+const version = "1.9.9";
 const applicationId = isProduction
   ? "com.bodok.chooselife"
   : `com.bodok.chooselife.${isDevelopment ? "dev" : "preview"}`;
@@ -126,6 +126,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-image",
     "expo-sharing",
     "@legendapp/list-synchronous-scroll",
+    "./plugins/with-synchronous-scroll-monorepo.cjs",
     "./plugins/with-map-app-queries.cjs",
     "expo-apple-authentication",
     "expo-sqlite",

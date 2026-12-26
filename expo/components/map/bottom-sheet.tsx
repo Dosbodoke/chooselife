@@ -47,12 +47,12 @@ import {
 const LISTING_ITEM_HEIGHT = 204;
 
 // Keep the final card above the floating map control (80dp above the tab bar).
-// Rendered as a trailing spacer row rather than contentContainerStyle.paddingBottom
-// (or ListFooterComponent): under Legend List v4 + synchronousScroll, the native
-// scroll gate requires every scroll offset within the row layer to be covered by
-// `legend-list-sync-row:<index>` views, so uncovered trailing padding/footers
-// clamp scrolling right at the bottom of the last card. Also avoids gorhom's
-// useBottomSheetContentContainerStyle dropping Legend List's padding reset.
+// Rendered as a trailing spacer row rather than contentContainerStyle.paddingBottom:
+// gorhom's useBottomSheetContentContainerStyle spreads Legend List's 3-element
+// contentContainerStyle into 2-arg StyleSheet.compose (dropping Legend List's
+// paddingBottom reset), and rendering the clearance as a real fixed-size row
+// ensures native synchronous-scroll coverage reaches past the final card on
+// both iOS and Android.
 const LISTINGS_BOTTOM_PADDING = 144;
 
 const BOTTOM_SPACER_KEY = '__listings-bottom-spacer__';
@@ -111,7 +111,14 @@ const itemsAreEqual = (prev: ListingRow, next: ListingRow) => {
 };
 
 const ListingBottomSpacer: React.FC<{ height: number }> = React.memo(
-  ({ height }) => <View pointerEvents="none" style={{ height }} />,
+  ({ height }) => (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ height }}
+    />
+  ),
 );
 ListingBottomSpacer.displayName = 'ListingBottomSpacer';
 

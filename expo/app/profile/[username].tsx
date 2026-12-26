@@ -1,5 +1,4 @@
 import { SupabaseProvider } from '@chooselife/ui';
-import { LegendList } from '@legendapp/list/react-native';
 import { QueryData } from '@supabase/supabase-js';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
@@ -358,19 +357,26 @@ const LastWalks: React.FC<{ username: string }> = ({ username }) => {
     );
   }, [isPending, t]);
 
+  const walks = data ?? [];
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t('app.profile.[username].LastWalks.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <LegendList
-          data={data ?? []}
-          renderItem={renderWalkItem}
-          keyExtractor={(item) => item.id.toString()}
-          ItemSeparatorComponent={renderSeparator}
-          ListEmptyComponent={renderEmptyComponent}
-        />
+        {walks.length === 0 ? (
+          renderEmptyComponent()
+        ) : (
+          <View>
+            {walks.map((item, index) => (
+              <React.Fragment key={item.id.toString()}>
+                {index > 0 ? renderSeparator() : null}
+                {renderWalkItem({ item })}
+              </React.Fragment>
+            ))}
+          </View>
+        )}
       </CardContent>
     </Card>
   );
