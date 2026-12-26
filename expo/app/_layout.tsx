@@ -151,6 +151,14 @@ export default Sentry.wrap(function RootLayout() {
                             }}
                           />
                           <Stack.Screen
+                            name="passport"
+                            options={{
+                              headerShown: false,
+                              gestureEnabled: false,
+                              presentation: 'fullScreenModal',
+                            }}
+                          />
+                          <Stack.Screen
                             name="profile/[username]"
                             options={{
                               headerShown: false,

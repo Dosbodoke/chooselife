@@ -357,6 +357,12 @@
             "title": "SLAC",
             "subtitle": "Conheça os Slackliners Associados do Cerrado",
             "cta": "Conhecer"
+          },
+          "passport": {
+            "eyebrow": "Retrospectiva",
+            "title": "Passaporte {{year}}",
+            "subtitle": "Seu ano na fita: carimbos, metros e linhas que marcaram você",
+            "cta": "Abrir passaporte"
           }
         }
       },
@@ -643,6 +649,9 @@
         "monthly": "Mensal",
         "annual": "Anual"
       }
+    },
+    "passport": {
+      "title": "Passaporte"
     }
   },
   "components": {
