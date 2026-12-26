@@ -3,10 +3,16 @@ import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
 import { useAuth } from '~/context/auth';
+import {
+  fetchHighline,
+  fetchHighlines,
+  findCachedHighline,
+  highlineKeyFactory,
+  type Highline,
+} from '~/features/highline/highline-queries';
 import { supabase } from '~/lib/supabase';
-import type { Functions } from '~/utils/database.types';
 
-export type Highline = Functions['get_highline']['Returns'][number];
+export { highlineKeyFactory, type Highline };
 
 export type HighlineCategory =
   | 'favorites'
@@ -39,19 +45,6 @@ export type UseHighlineSingleResult = {
   error: unknown;
 };
 
-export const highlineKeyFactory = {
-  detail: (id: string, userId?: string) =>
-    userId
-      ? (['highline', id, 'detail', userId] as const)
-      : (['highline', id, 'detail'] as const),
-  favorite: (id: string, userId?: string) =>
-    userId
-      ? (['highline', id, 'favorite', userId] as const)
-      : (['highline', id, 'favorite'] as const),
-  list: (userId?: string) =>
-    userId ? (['highlines', userId] as const) : (['highlines'] as const),
-};
-
 // Function overloads
 export function useHighline(
   params: UseHighlineSingleParams,
@@ -82,11 +75,7 @@ export function useHighline(
     } = useQuery<Highline | null>({
       queryKey: detailKey,
       queryFn: async () => {
-        const { data } = await supabase.rpc('get_highline', {
-          searchid: [id],
-          userid: session?.user.id,
-        });
-        const result = data && data.length > 0 ? data[0] : null;
+        const result = await fetchHighline(id, session?.user.id);
 
         if (result?.is_favorite) {
           queryClient.setQueryData(favoriteKey, result);
@@ -94,16 +83,8 @@ export function useHighline(
 
         return result;
       },
-      initialData: () => {
-        const favoriteData = queryClient.getQueryData<Highline>(favoriteKey);
-        if (favoriteData) return favoriteData;
-
-        return (
-          queryClient
-            .getQueryData<Highline[]>(highlineKeyFactory.list(session?.user.id))
-            ?.find((hl) => hl.id === id) ?? null
-        );
-      },
+      initialData: () =>
+        findCachedHighline(queryClient, id, session?.user.id),
       initialDataUpdatedAt: () => {
         return queryClient.getQueryState(
           highlineKeyFactory.list(session?.user.id),
@@ -128,7 +109,7 @@ export function useHighline(
       gcTime: Infinity,
     });
 
-    return { highline, isPending, error };
+    return { highline: highline ?? null, isPending, error };
   }
 
   // Highline List Query
@@ -140,10 +121,7 @@ export function useHighline(
   } = useQuery<Highline[]>({
     queryKey: highlineKeyFactory.list(session?.user?.id),
     queryFn: async () => {
-      const { data } = await supabase.rpc('get_highline', {
-        ...(session?.user?.id ? { userid: session.user.id } : {}),
-      });
-      const results = data || [];
+      const results = await fetchHighlines(session?.user?.id);
 
       results.forEach((highline) => {
         if (highline.is_favorite) {

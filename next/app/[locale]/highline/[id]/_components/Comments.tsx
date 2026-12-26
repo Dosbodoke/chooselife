@@ -20,7 +20,7 @@ function Comments({ highline }: Props) {
   const format = useFormatter();
 
   async function fetchComments({ pageParam }: { pageParam: number }) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("entry")
       .select("comment, created_at, instagram")
       .not("comment", "eq", "")
@@ -29,6 +29,7 @@ function Comments({ highline }: Props) {
       .order("created_at", { ascending: false })
       .range((pageParam - 1) * PAGE_SIZE, pageParam * PAGE_SIZE - 1);
 
+    if (error) throw error;
     return data;
   }
 

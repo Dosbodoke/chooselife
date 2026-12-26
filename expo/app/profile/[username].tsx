@@ -47,11 +47,12 @@ export default function Profile() {
     queryFn: async () => {
       if (!normalizedUsername)
         throw new Error(t('app.profile.[username].errors.noUsernameError'));
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('username', normalizedUsername)
-        .single();
+        .maybeSingle();
+      if (error) throw error;
       return data;
     },
     enabled: !!normalizedUsername,
@@ -68,6 +69,7 @@ export default function Profile() {
         })
         .single();
 
+      if (stats.error) throw stats.error;
       return stats.data;
     },
     enabled: !!profile,
@@ -261,10 +263,11 @@ const LastWalks: React.FC<{ username: string }> = ({ username }) => {
   const { data, isPending } = useQuery({
     queryKey: ['profile', username, 'walks'],
     queryFn: async () => {
-      const { data } = await entryWithHighlineQuery
+      const { data, error } = await entryWithHighlineQuery
         .eq('instagram', username)
         .order('created_at', { ascending: false })
         .limit(5);
+      if (error) throw error;
       return data;
     },
   });

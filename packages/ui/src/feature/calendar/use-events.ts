@@ -37,14 +37,16 @@ export function useEvents() {
     queryFn: async (): Promise<InternalEvent[]> => {
       const now = new Date().toISOString();
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('events')
         .select('*')
         .or(`start_date.gte.${now},end_date.gte.${now}`)
         .order('start_date', { ascending: true });
 
+      if (error) throw error;
+
       // Mark as internal source
-      return (data || []).map((event) => ({
+      return data.map((event) => ({
         ...event,
         source: 'internal' as const,
       }));

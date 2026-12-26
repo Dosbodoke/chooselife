@@ -19,13 +19,14 @@ function FullLine({ highlines_ids, startDate, endDate }: Props) {
   const supabase = supabaseBrowser();
 
   async function fetchFullLine({ pageParam = 1 }) {
-    const { data } = await supabase.rpc("get_total_full_lines", {
+    const { data, error } = await supabase.rpc("get_total_full_lines", {
       highline_ids: highlines_ids,
       page_number: pageParam,
       page_size: PAGE_SIZE,
       start_date: startDate?.toISOString(),
       end_date: endDate?.toISOString(),
     });
+    if (error) throw error;
     return data;
   }
 

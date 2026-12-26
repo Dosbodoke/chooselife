@@ -19,13 +19,14 @@ function Cadenas({ highlines_ids, startDate, endDate }: Props) {
   const supabase = supabaseBrowser();
 
   async function fetchCadenas({ pageParam = 1 }) {
-    const { data } = await supabase.rpc("get_total_cadenas", {
+    const { data, error } = await supabase.rpc("get_total_cadenas", {
       highline_ids: highlines_ids,
       page_number: pageParam,
       page_size: PAGE_SIZE,
       start_date: startDate?.toISOString(),
       end_date: endDate?.toISOString(),
     });
+    if (error) throw error;
     return data;
   }
 
