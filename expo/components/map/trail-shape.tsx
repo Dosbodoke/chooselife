@@ -82,6 +82,7 @@ export const ChooselifeTrails = React.memo(() => {
         .select('*')
         .in('id', CHOOSELIFE_TRAILS);
 
+      if (response.error) throw response.error;
       return response.data;
     },
     staleTime: 24 * 60 * 60 * 1000, // 1 day

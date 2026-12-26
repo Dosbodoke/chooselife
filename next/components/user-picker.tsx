@@ -103,8 +103,9 @@ export const UserPicker: React.FC<UserPickerProps> = ({
       } else {
         query.limit(5);
       }
-      const response = await query;
-      return response.data;
+      const { data, error } = await query;
+      if (error) throw error;
+      return data;
     },
   });
 

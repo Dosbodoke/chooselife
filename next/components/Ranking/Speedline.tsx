@@ -18,11 +18,12 @@ function Speedline({ highlines_id }: Props) {
   const supabase = supabaseBrowser();
 
   async function fetchEntries({ pageParam = 1 }) {
-    const { data } = await supabase.rpc("get_crossing_time", {
+    const { data, error } = await supabase.rpc("get_crossing_time", {
       highline_id: highlines_id,
       page_number: pageParam,
       page_size: PAGE_SIZE,
     });
+    if (error) throw error;
     return data;
   }
 

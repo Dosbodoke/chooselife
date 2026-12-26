@@ -201,8 +201,9 @@ export const StaffBookingSheet: React.FC<{
         query.limit(5);
       }
 
-      const response = await query;
-      return (response.data ?? [])
+      const { data, error } = await query;
+      if (error) throw error;
+      return data
         .filter((profile) => !!profile.username)
         .map((profile) => ({
           id: profile.id,
