@@ -6,7 +6,7 @@ const DEFAULT_WEB_URL = 'https://chooselife.club';
 
 const R2_PUBLIC_URL =
   process.env.EXPO_PUBLIC_R2_PUBLIC_URL || DEFAULT_R2_PUBLIC_URL;
-const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || DEFAULT_WEB_URL;
+export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || DEFAULT_WEB_URL;
 
 /**
  * Returns the public CDN URL for a file in R2 storage.

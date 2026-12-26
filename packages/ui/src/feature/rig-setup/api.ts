@@ -26,14 +26,17 @@ export async function fetchRigSetups(
 
 export type Setup = Awaited<ReturnType<typeof fetchRigSetups>>;
 
+/** A setup of this highline; an id from another highline finds nothing. */
 export async function fetchRigSetupById(
   supabase: TypedSupabaseClient,
+  highlineID: string,
   rigSetupID: string,
 ): Promise<Setup[number] | null> {
   const { data, error } = await supabase
     .from("rig_setup")
     .select(rigSetupSelectStatement)
     .eq("id", +rigSetupID)
+    .eq("highline_id", highlineID)
     .single();
 
   // Handle specific error from .single() when no row is found

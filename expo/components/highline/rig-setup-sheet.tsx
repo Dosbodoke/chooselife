@@ -17,6 +17,7 @@ import { SegmentedControl } from '~/components/ui/segmented-control';
 import { Text } from '~/components/ui/text';
 import { ReadOnlySetupCanvas } from '~/components/webbing-setup/read-only-setup-canvas';
 
+import { AnchorPhotoEditor } from './anchor-photos/anchor-photo-editor';
 import { RiggerAvatars, StatusPill } from './rig-setup-display';
 import {
   BACKUP_WEBBING_COLOR,
@@ -39,6 +40,11 @@ export function useOpenRigSetupSheet() {
     router.setParams({ setupDetailsID: String(setup.id) });
 }
 
+type SheetTab = 'webbing' | 'riggers' | 'anchors';
+
+const isSheetTab = (tab: string | undefined): tab is SheetTab =>
+  tab === 'webbing' || tab === 'riggers' || tab === 'anchors';
+
 /**
  * Read-only details of one rig setup. Like `RigModal`, it is driven by a URL
  * param so a setup can be deep-linked.
@@ -47,11 +53,14 @@ export const RigSetupSheet: React.FC<{
   setups: RigSetup[] | undefined;
   profiles: RiggerProfiles;
   highlineLength: number;
-}> = ({ setups, profiles, highlineLength }) => {
+  highlineID: string;
+}> = ({ setups, profiles, highlineLength, highlineID }) => {
   const router = useRouter();
   const { height } = useWindowDimensions();
-  const { setupDetailsID } = useLocalSearchParams<{
+  const { setupDetailsID, setupDetailsTab } = useLocalSearchParams<{
     setupDetailsID?: string;
+    /** Opens the sheet on this tab, e.g. anchors right after confirming. */
+    setupDetailsTab?: string;
   }>();
   const bottomSheetModalRef = React.useRef<BottomSheetModal>(null);
   const backgroundStyle = useResolveClassNames('bg-background');
@@ -90,7 +99,12 @@ export const RigSetupSheet: React.FC<{
       ]}
       handleIndicatorStyle={handleIndicatorStyle}
       onDismiss={() => {
-        if (setupDetailsID) router.setParams({ setupDetailsID: undefined });
+        if (setupDetailsID) {
+          router.setParams({
+            setupDetailsID: undefined,
+            setupDetailsTab: undefined,
+          });
+        }
       }}
     >
       <BottomSheetScrollView contentContainerStyle={{ paddingBottom: 48 }}>
@@ -101,6 +115,10 @@ export const RigSetupSheet: React.FC<{
             setup={setup}
             profiles={profiles}
             highlineLength={highlineLength}
+            highlineID={highlineID}
+            initialTab={
+              isSheetTab(setupDetailsTab) ? setupDetailsTab : 'webbing'
+            }
           />
         ) : null}
       </BottomSheetScrollView>
@@ -108,16 +126,17 @@ export const RigSetupSheet: React.FC<{
   );
 };
 
-type SheetTab = 'webbing' | 'riggers';
-
 const SheetContent: React.FC<{
   setup: RigSetup;
   profiles: RiggerProfiles;
   highlineLength: number;
-}> = ({ setup, profiles, highlineLength }) => {
+  highlineID: string;
+  initialTab: SheetTab;
+}> = ({ setup, profiles, highlineLength, highlineID, initialTab }) => {
   const { t } = useTranslation();
+  const router = useRouter();
   const { status, label, dateText, statusLabel } = useSetupDays(setup);
-  const [tab, setTab] = useState<SheetTab>('webbing');
+  const [tab, setTab] = useState<SheetTab>(initialTab);
 
   return (
     <View className="gap-6 px-5 pt-2">
@@ -141,13 +160,29 @@ const SheetContent: React.FC<{
             value: 'riggers',
             label: t('components.highline.history.details.riggers'),
           },
+          {
+            value: 'anchors',
+            label: t('components.highline.history.details.anchors'),
+          },
         ]}
       />
 
       {tab === 'webbing' ? (
         <WebbingTab setup={setup} highlineLength={highlineLength} />
-      ) : (
+      ) : tab === 'riggers' ? (
         <RiggersTab riggers={setup.riggers} profiles={profiles} />
+      ) : (
+        <AnchorPhotoEditor
+          highlineID={highlineID}
+          setup={setup}
+          // The sheet is a root-level modal and would cover the viewer.
+          onBeforeNavigate={() =>
+            router.setParams({
+              setupDetailsID: undefined,
+              setupDetailsTab: undefined,
+            })
+          }
+        />
       )}
     </View>
   );

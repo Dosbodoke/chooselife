@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { Highline } from "@/app/actions/getHighline";
 import { supabaseBrowser } from "@/utils/supabase/client";
 
+import { AnchorPhotos } from "./anchor-photos";
 import { LocationWeatherCard } from "./location-weather-card";
 import { RigHistory } from "./rig-history";
 
@@ -19,6 +20,7 @@ function Info({ highline }: Props) {
       <div className="space-y-6">
         <HighlineDimensions height={highline.height} length={highline.length} />
         <LocationWeatherCard highline={highline} />
+        <AnchorPhotos highlineId={highline.id} />
         <RigHistory highlineId={highline.id} />
       </div>
     </SupabaseProvider>

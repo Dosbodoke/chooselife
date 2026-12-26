@@ -8,5 +8,11 @@
       },
       "continue": true
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/anchor-photos/cleanup",
+      "schedule": "30 4 * * *"
+    }
   ]
 }

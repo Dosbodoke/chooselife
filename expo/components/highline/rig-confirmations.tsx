@@ -15,6 +15,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { useAuth } from '~/context/auth';
 import { highlineKeyFactory, type Highline } from '~/hooks/use-highline';
 import RigCarabiner from '~/lib/icons/rig-carabiner';
 import { supabase } from '~/lib/supabase';
@@ -262,7 +263,10 @@ interface ConfirmDateProps {
 
 const ConfirmDate: React.FC<ConfirmDateProps> = ({ setup, closeModal }) => {
   const { t } = useTranslation();
+  const router = useRouter();
+  const { session } = useAuth();
   const queryClient = useQueryClient();
+  const isRigger = !!session && setup.riggers.includes(session.user.id);
 
   const mutation = useMutation({
     mutationFn: async (setupID: number) => {
@@ -318,6 +322,13 @@ const ConfirmDate: React.FC<ConfirmDateProps> = ({ setup, closeModal }) => {
         queryClient,
       });
       closeModal();
+      // The line is up: its riggers can now add anchor photos, optionally.
+      if (isRigger) {
+        router.setParams({
+          setupDetailsID: String(response.id),
+          setupDetailsTab: 'anchors',
+        });
+      }
     },
     onError: (error) => {
       console.error('Error updating rig setup:', error);
