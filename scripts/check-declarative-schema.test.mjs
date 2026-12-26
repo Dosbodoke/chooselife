@@ -9,6 +9,7 @@ import {
   migrationSnapshot,
   assertNoMigrationChanges,
   captureCanary,
+  dataStateSql,
   missingCanaryDifferences,
   main,
 } from "./check-declarative-schema.mjs";
@@ -183,4 +184,27 @@ test("no-op verification detects added, removed and modified migrations by conte
 test("hosted/custom database targets are rejected before preparing any workspace", async () => {
   assert.equal(await main(["--linked"]), 2);
   assert.equal(await main(["--db-url", "postgresql://example"]), 2);
+});
+
+test("data state fingerprints every table and sequence in one statement", () => {
+  const source = catalog();
+  source.relations = [
+    { id: "public.profiles", kind: "r" },
+    { id: 'public."odd\'name"', kind: "p" },
+    { id: "public.some_view", kind: "v" },
+    { id: "public.entry_id_seq", kind: "S" },
+  ];
+  const sql = dataStateSql(source);
+  assert.equal(sql.match(/union all/g).length, 6);
+  assert.match(sql, /'public\.profiles' as relation/);
+  assert.match(sql, /'public\."odd''name"' as relation/);
+  assert.match(sql, /'public\.entry_id_seq', \([\s\S]*last_value/);
+  for (const table of [
+    "auth.users",
+    "auth.identities",
+    "storage.buckets",
+    "storage.objects",
+  ])
+    assert.ok(sql.includes(`from ${table} t`));
+  assert.ok(!sql.includes("some_view"));
 });

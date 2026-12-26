@@ -1,5 +1,5 @@
-import { FlatCompat } from "@eslint/eslintrc";
 import js from "@eslint/js";
+import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import { dirname } from "path";
 import tseslint from "typescript-eslint";
@@ -7,10 +7,6 @@ import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
 
 const eslintConfig = [
   {
@@ -23,6 +19,7 @@ const eslintConfig = [
     ],
   },
   {
+    files: ["**/*.ts", "**/*.tsx"],
     languageOptions: {
       parserOptions: {
         project: "./tsconfig.json",
@@ -34,8 +31,18 @@ const eslintConfig = [
     },
   },
   js.configs.recommended,
-  ...compat.extends("next/core-web-vitals"),
+  ...nextCoreWebVitals,
   ...tseslint.configs.recommended,
+  {
+    // React Compiler rules, new with eslint-config-next 16. Existing code
+    // predates them: fix these before enabling the compiler.
+    rules: {
+      "react-hooks/immutability": "warn",
+      "react-hooks/purity": "warn",
+      "react-hooks/refs": "warn",
+      "react-hooks/set-state-in-effect": "warn",
+    },
+  },
   {
     plugins: {
       "simple-import-sort": simpleImportSort,

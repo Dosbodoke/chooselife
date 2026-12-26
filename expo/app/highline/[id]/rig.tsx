@@ -387,8 +387,6 @@ const RigTypeSelection: React.FC<{
   isLoading?: boolean;
 }> = ({ rigType, onRigTypeChange, isLoading }) => {
   const { t } = useTranslation();
-  const { theme } = useUniwind();
-  const colorScheme = theme as 'light' | 'dark';
 
   if (isLoading) {
     return <ActivityIndicator size="large" />;
@@ -397,7 +395,7 @@ const RigTypeSelection: React.FC<{
   return (
     <>
       <View className="w-full" style={{ aspectRatio: 400 / 199 }}>
-        <HighlineRigIllustration mode={colorScheme} width="100%" height="100%" />
+        <HighlineRigIllustration width="100%" height="100%" />
       </View>
 
       <View className="w-full">
@@ -490,7 +488,7 @@ const DateForm: React.FC<{
   return (
     <>
       <View className="w-full" style={{ aspectRatio: 400 / 199 }}>
-        <HighlineRigIllustration mode={colorScheme} width="100%" height="100%" />
+        <HighlineRigIllustration width="100%" height="100%" />
       </View>
 
       {isLoading ? (

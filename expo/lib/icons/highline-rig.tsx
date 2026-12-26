@@ -1,17 +1,7 @@
 import Svg, { Path, SvgProps } from 'react-native-svg';
 import { withSvgClass } from './with-svg-class';
 
-interface HighlineRigIllustrationProps extends SvgProps {
-  mode?: 'light' | 'dark';
-}
-
-const HighlineRigIllustrationBase = ({
-  mode = 'light',
-  ...props
-}: HighlineRigIllustrationProps) => {
-  const fillLight = '#FEFEFE';
-  const fillDark = '#000';
-
+const HighlineRigIllustrationBase = (props: SvgProps) => {
   return (
     <Svg width={400} height={199} viewBox="0 0 400 199" fill="none" {...props}>
       <Path

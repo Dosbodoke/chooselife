@@ -1,9 +1,7 @@
 import {
-  AlertTriangleIcon,
   CirclePlusIcon,
   GripVerticalIcon,
   MoveHorizontalIcon,
-  TriangleAlertIcon,
 } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,8 +37,6 @@ import {
   Alert,
   AlertContent,
   AlertDescription,
-  AlertIcon,
-  AlertTitle,
 } from '~/components/ui/alert';
 import { Icon } from '~/components/ui/icon';
 import { Text } from '~/components/ui/text';

@@ -32,7 +32,7 @@ export function useOtaUpdate(): OtaUpdateState & OtaUpdateActions {
 
   const appState = useRef(AppState.currentState);
 
-  const checkForUpdates = useCallback(async (isInitialCheck = false) => {
+  const checkForUpdates = useCallback(async () => {
     // Dev testing mode - simulate an available update (bypasses storage check)
     if (DEV_TEST_OTA_UPDATE) {
       setState((prev) => ({
@@ -153,7 +153,7 @@ export function useOtaUpdate(): OtaUpdateState & OtaUpdateActions {
 
   // Check for updates on mount
   useEffect(() => {
-    checkForUpdates(true);
+    checkForUpdates();
   }, [checkForUpdates]);
 
   // Check for updates when app comes to foreground (throttled)
@@ -165,7 +165,7 @@ export function useOtaUpdate(): OtaUpdateState & OtaUpdateActions {
         const now = Date.now();
 
         if (!lastCheck || now - lastCheck > CHECK_THROTTLE_MS) {
-          checkForUpdates(false);
+          checkForUpdates();
         }
       }
       appState.current = nextAppState;
@@ -180,7 +180,7 @@ export function useOtaUpdate(): OtaUpdateState & OtaUpdateActions {
 
   return {
     ...state,
-    checkForUpdates: () => checkForUpdates(false),
+    checkForUpdates,
     downloadAndApply,
     downloadInBackground,
   };

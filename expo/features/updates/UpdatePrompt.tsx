@@ -42,7 +42,6 @@ const styles = StyleSheet.create({
 });
 
 export function UpdatePrompt() {
-  const { t } = useTranslation();
   const { ota } = useUpdate();
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
 

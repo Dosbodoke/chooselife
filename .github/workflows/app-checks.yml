@@ -1,0 +1,57 @@
+name: App checks
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "expo/**"
+      - "next/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - ".github/workflows/app-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job: installing takes longer than any single check below.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # next.config.js reads this while generating route types. Nothing connects.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.10.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Route types and env declarations are generated and gitignored.
+      - name: Generate types
+        run: |
+          (cd expo && pnpm exec expo customize tsconfig.json)
+          (cd next && pnpm exec next typegen)
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: pnpm --no-bail --filter chooselife-mobile --filter chooselife-web --filter @chooselife/ui test
+      - name: Typecheck
+        if: ${{ !cancelled() }}
+        run: pnpm --no-bail --filter chooselife-mobile --filter chooselife-web --filter @chooselife/ui exec tsc --noEmit
+      # The Expo config also validates i18n/locales/**/*.json.
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: pnpm --no-bail --filter chooselife-mobile --filter chooselife-web lint

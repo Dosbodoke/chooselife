@@ -5,7 +5,6 @@ import { cache } from "react";
 import { getHighline } from "@/app/actions/getHighline";
 import { permanentRedirect } from "@/i18n/navigation";
 import { highlinePath, isUuid } from "@/lib/highline-url";
-import { getR2PublicUrl } from "@/lib/storage/r2";
 
 import OpenInAPP from "./_components/open-in-app";
 
@@ -48,9 +47,6 @@ export async function generateMetadata(
   const baseUrl = getBaseUrl();
   const localePrefix = locale === "pt" ? "" : `/${locale}`;
   const canonicalPath = `${localePrefix}${highlinePath(highline)}`;
-  const imageSource = highline.cover_image
-    ? getR2PublicUrl("images", highline.cover_image)
-    : `${baseUrl}/highline-og.jpg`;
   const imageCacheKey = encodeURIComponent(
     highline.cover_image || highline.created_at || id
   );

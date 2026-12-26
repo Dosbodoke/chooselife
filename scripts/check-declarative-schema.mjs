@@ -156,8 +156,9 @@ async function securityState(workspace) {
 }
 
 // Content hashes never expose rows. Check every application table and sequence
-// from the independently captured catalog, plus auth/storage data tables.
-async function dataState(workspace, catalog) {
+// from the independently captured catalog, plus auth/storage data tables. One
+// statement covers them all: each CLI query costs about a second to start.
+export function dataStateSql(catalog) {
   const tables = catalog.relations
     .filter((r) => ["r", "p"].includes(r.kind))
     .map((r) => r.id);
@@ -167,23 +168,25 @@ async function dataState(workspace, catalog) {
     "storage.buckets",
     "storage.objects",
   );
-  const state = {};
-  for (const table of [...new Set(tables)].sort()) {
-    // Names come only from pg_catalog's quoted identifiers, never user input.
-    state[table] = await query(
-      workspace,
-      `select count(*)::text as rows,
-      md5(coalesce(string_agg(row_digest, '' order by row_digest), '')) as digest
-      from (select md5(row_to_json(t)::text) as row_digest from ${table} t) rows`,
-    );
+  // Names come only from pg_catalog's quoted identifiers, never user input.
+  const states = [...new Set(tables)].sort().map(
+    (table) => `select ${literal(table)} as relation, (
+      select jsonb_build_object('rows', count(*)::text,
+        'digest', md5(coalesce(string_agg(row_digest, '' order by row_digest), '')))
+      from (select md5(row_to_json(t)::text) as row_digest from ${table} t) rows) as state`,
+  );
+  for (const { id } of catalog.relations.filter((r) => r.kind === "S")) {
+    states.push(`select ${literal(id)}, (
+      select jsonb_build_object('last_value', last_value::text, 'is_called', is_called)
+      from ${id})`);
   }
-  for (const relation of catalog.relations.filter((r) => r.kind === "S")) {
-    state[relation.id] = await query(
-      workspace,
-      `select last_value::text, is_called from ${relation.id}`,
-    );
-  }
-  return state;
+  return `select jsonb_object_agg(relation, state) as data from (
+    ${states.join("\n    union all\n    ")}
+  ) states`;
+}
+
+async function dataState(workspace, catalog) {
+  return (await query(workspace, dataStateSql(catalog)))[0].data;
 }
 
 async function start(workspace) {

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { PlusIcon, type LucideIcon } from 'lucide-react-native';
 import React from 'react';
 import { TouchableOpacity, View, type ViewStyle } from 'react-native';
@@ -20,7 +20,7 @@ interface FABProps {
   /** Press handler */
   onPress?: () => void;
   /** Route to navigate to */
-  href?: string;
+  href?: Href;
   /** Custom container style */
   style?: ViewStyle;
   /** Whether to show the FAB */
@@ -50,7 +50,7 @@ export const FAB: React.FC<FABProps> = ({
     if (onPress) {
       onPress();
     } else if (href) {
-      router.push(href as any);
+      router.push(href);
     }
   };
 
